@@ -9,4 +9,5 @@ xcrun simctl io "$id" screenshot preview.png
 dir=$(xcrun simctl get_app_container "$id" com.khushal.outbook data)
 cp "$dir/Documents/report.log" .
 cat report.log
-grep -q bestmove report.log
+grep -q "branch true coach true pgn true courses 8 diagnostics true bestmove" report.log && ! grep -q missing report.log
+
