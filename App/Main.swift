@@ -32,6 +32,7 @@ struct Home:View{
  NavigationStack{List{
  ProfileSections()
  NavigationLink("Bookmarks & repertoire"){saved}
+ NavigationLink("Study backup"){ArchiveView()}
  NavigationLink("Offline library"){Text("3,865 Lichess openings · CC0 · 48a8c0e\n8 draft courses · 12 concepts\nStockfish 16 · GPLv3\nDisservin chess-library · MIT").padding()}
  Button("Erase local data",role:.destructive){reset=true}
  }.navigationTitle("You")}.tabItem{Label("You",systemImage:"person")}.tag(4)
@@ -85,5 +86,6 @@ func verify() async{
  let report="branch \(valid) coach \(verifyCoach()) pgn \(verifyPGN()) courses \(Course.all.count) diagnostics \(Drill.checks.allSatisfy{$0.position?.play($0.answer) != nil}) bestmove \(lines.first?.san.joined(separator:" ") ?? "missing")"
  try? report.write(to:URL.documentsDirectory.appending(path:"report.log"),atomically:true,encoding:.utf8)
 }
+
 
 

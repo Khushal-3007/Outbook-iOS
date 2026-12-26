@@ -2,11 +2,13 @@ import SwiftUI
 struct Desk:View{
  @EnvironmentObject var lib:Library
  let s:Study
+ init(s:Study){self.s=s}
  @State private var lines=[Candidate]()
  @State private var token=""
  @State private var preview=[String]()
  @State private var edit=false
- @State private var label="",note=""
+ @State private var label=""
+ @State private var note=""
  @State private var comparison:Int?
  @State private var stopped=false
  @AppStorage("preset") var preset=0
@@ -128,3 +130,4 @@ struct Desk:View{
  }
  }
 }
+
