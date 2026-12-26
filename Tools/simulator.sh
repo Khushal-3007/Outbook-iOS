@@ -1,5 +1,5 @@
 set -eo pipefail
-id=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; print(next(d["udid"] for a in json.load(sys.stdin)["devices"].values() for d in a if "iPhone" in d["name"]))')
+id=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; print(next(d["udid"] for k,a in json.load(sys.stdin)["devices"].items() if "iOS-26" in k for d in a if "iPhone" in d["name"]))')
 xcrun simctl boot "$id" || true
 xcodebuild -quiet -scheme Outbook -configuration Release -destination "id=$id" -derivedDataPath DD CODE_SIGNING_ALLOWED=NO build 2>&1 | tee sim.log
 xcrun simctl install "$id" DD/Build/Products/Release-iphonesimulator/Outbook.app
@@ -10,4 +10,5 @@ dir=$(xcrun simctl get_app_container "$id" com.khushal.outbook data)
 cp "$dir/Documents/report.log" .
 cat report.log
 grep -q "branch true coach true pgn true courses 8 diagnostics true bestmove" report.log && ! grep -q missing report.log
+
 
