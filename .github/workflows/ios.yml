@@ -1,0 +1,41 @@
+name: Outbook iPhone
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare
+        run: |
+          xcodebuild -version
+          uname -m
+          bash Tools/prepare.sh
+      - name: Rules
+        run: |
+          clang++ -std=c++17 -O2 Native/Rules.cpp Tests/core.cpp -o perft
+          ./perft
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -quiet -scheme Outbook -configuration Release -destination 'generic/platform=iOS' -derivedDataPath DD CODE_SIGNING_ALLOWED=NO build 2>&1 | tee compile.log
+          mkdir Payload
+          cp -R DD/Build/Products/Release-iphoneos/Outbook.app Payload/
+          file Payload/Outbook.app/Outbook
+          test -s Payload/Outbook.app/engine.nnue
+          ditto -c -k --keepParent Payload Outbook.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Outbook
+          path: Outbook.ipa
+      - name: Simulator
+        run: bash Tools/simulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Evidence
+          path: |
+            *.log
+            *.png

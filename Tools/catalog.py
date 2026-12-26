@@ -1,0 +1,25 @@
+import chess, csv, pathlib, sqlite3, hashlib, json, sys
+src=pathlib.Path(sys.argv[1])
+out=pathlib.Path('Resources/openings.sqlite')
+out.unlink(missing_ok=True)
+db=sqlite3.connect(out)
+db.execute('create table book(id text primary key, eco text, name text, san text, uci text, position text)')
+manifest=dict(commit='48a8c0e733facfdc9a3723fe882e51ec28014074',source='https://github.com/lichess-org/chess-openings',license='CC0',oracle=chess.__version__)
+for family in 'abcde':
+ p=src/(family+'.tsv')
+ rows=list(csv.DictReader(p.open(encoding='utf8'),delimiter='\t'))
+ for i,r in enumerate(rows,2):
+  b=chess.Board()
+  for t in r['pgn'].split():
+   if not t.endswith('.'): b.push_san(t)
+  db.execute('insert into book values (?,?,?,?,?,?)',(family+str(i),r['eco'],r['name'],r['pgn'],' '.join(m.uci() for m in b.move_stack),b.epd()))
+ manifest[family]=dict(raw=len(rows),accepted=len(rows),rejected=0,sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+db.execute('create index positions on book(position)')
+db.execute('create index names on book(name collate nocase)')
+db.execute('create index moves on book(uci)')
+manifest['counts']=db.execute('select count(*),count(distinct uci),count(distinct position) from book').fetchone()
+db.commit()
+db.close()
+manifest['database']=hashlib.sha256(out.read_bytes()).hexdigest()
+print(manifest)
+pathlib.Path('Resources/manifest.json').write_text(json.dumps(manifest,indent=2))

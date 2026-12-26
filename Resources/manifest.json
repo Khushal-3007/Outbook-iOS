@@ -1,0 +1,42 @@
+{
+  "commit": "48a8c0e733facfdc9a3723fe882e51ec28014074",
+  "source": "https://github.com/lichess-org/chess-openings",
+  "license": "CC0",
+  "oracle": "2.1.0",
+  "a": {
+    "raw": 823,
+    "accepted": 823,
+    "rejected": 0,
+    "sha256": "f854bdc118a9008abe5a2ca5d2f7aa1b703f9e73ddbf616153f45ad8606bed1e"
+  },
+  "b": {
+    "raw": 781,
+    "accepted": 781,
+    "rejected": 0,
+    "sha256": "483f2a20e7680a6164dc99959850a9edb32a49e96981e8b0f444f0f932ae6ce2"
+  },
+  "c": {
+    "raw": 1250,
+    "accepted": 1250,
+    "rejected": 0,
+    "sha256": "ab0fc3b67327e1ee0de928730197d5b0ad76e340b61d8a351aa3076f9259638b"
+  },
+  "d": {
+    "raw": 644,
+    "accepted": 644,
+    "rejected": 0,
+    "sha256": "483e1891294ffda45f3eb148e193d4ffa4a6f0b426c4333f7f5434a076186c36"
+  },
+  "e": {
+    "raw": 367,
+    "accepted": 367,
+    "rejected": 0,
+    "sha256": "0360283d03a10d8224b5093dda51a107c29b54f55eb719c1d9a3b3fc82229435"
+  },
+  "counts": [
+    3865,
+    3865,
+    3865
+  ],
+  "database": "5d106212fed906cf41df4458df561af73e2b980585bb0c5f5877505b7d16d8e8"
+}

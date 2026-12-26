@@ -1,0 +1,9 @@
+DD/
+Fish/
+Resources/engine.nnue
+*.xcodeproj/
+xcodegen/
+gen.zip
+Payload/
+*.ipa
+*.log
