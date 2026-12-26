@@ -59,7 +59,7 @@ struct LearnView: View {
             NavigationLink {
                 CatalogList(initial: query, open: open, practice: practice)
             } label: {
-                ActionRow("Opening explorer",query.isEmpty ? "Search 3,865 lines by name or moves" : "Search the full catalog for “\(query)”","magnifyingglass")
+                FeatureBanner("Opening explorer","Search 3,865 lines","lightb")
             }
             Section("Opening courses") {
                 if Course.all.isEmpty { Text("Course pack unavailable.") }
@@ -68,8 +68,15 @@ struct LearnView: View {
                         CoursePage(course: c, open: open, practice: practice)
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(c.title).font(.headline)
+                            HStack(spacing:12){
+                                if let pos=c.line.split(separator:" ").prefix(6).reduce(Position(fen:startFEN),{ $0?.play(String($1)) }){
+                                    Diagram(fen:pos.fen,flipped:false).frame(width:78,height:78).allowsHitTesting(false).accessibilityHidden(true)
+                                }
+                                VStack(alignment:.leading,spacing:5){
+                            Text(c.title).font(.system(.headline,design:.serif).bold())
                             Text(c.overview).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                            }
                         }.padding(.vertical, 4)
                     }
                 }

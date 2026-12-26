@@ -38,10 +38,10 @@ struct WelcomeView: View {
                         Text("Outbook")
                             .font(.system(.largeTitle,design:.serif,weight:.bold))
                             .accessibilityAddTraits(.isHeader)
-                        Text("Think beyond the book").font(.headline).foregroundStyle(Color.sage)
+                        Text("Think beyond the book.").font(.headline).foregroundStyle(Color.sage)
                         if let p = Position(fen:startFEN)?.play("e4")?.play("e5")?.play("Nf3") {
                             Diagram(fen:p.fen,flipped:false,last:"g1f3")
-                                .frame(maxWidth:238).allowsHitTesting(false)
+                                .frame(maxWidth:224).rotationEffect(.degrees(-5)).shadow(color:.black.opacity(0.14),radius:14,y:8).padding(.vertical,18).allowsHitTesting(false)
                                 .accessibilityElement(children:.ignore)
                                 .accessibilityLabel("Opening position after e4, e5, knight to f3. Black to move.")
                         }

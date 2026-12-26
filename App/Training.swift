@@ -270,7 +270,7 @@ struct TrainingView: View {
                     .toolbar { Button("Setup") { self.active = nil } }
             } else {
                 Form {
-                    Section("Opening") {
+                    Section("Choose your opening") {
                         Picker("Course",selection:$selection) {
                             ForEach(Course.all,id:\.title) { Text($0.title).tag($0.title) }
                         }
@@ -278,7 +278,7 @@ struct TrainingView: View {
                             ForEach(["Either","White","Black"],id:\.self) { Text($0).tag($0) }
                         }.pickerStyle(.segmented)
                     }
-                    Section("Training goal") {
+                    Section("What do you want to practice?") {
                         ForEach(["Recall","Reason","Adapt","Transfer"],id:\.self) { mode in
                             Button { skill = mode } label: {
                                 HStack {
@@ -306,7 +306,7 @@ struct TrainingView: View {
                     .buttonStyle(.borderedProminent).controlSize(.large).disabled(pool.isEmpty)
                     .padding(.horizontal).padding(.vertical,8).background(.regularMaterial)
             }
-        }.navigationTitle(active == nil ? "Opening practice" : skill).navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle(active == nil ? "Opening practice" : skill).navigationBarTitleDisplayMode(.inline)
     }
     private func description(_ mode: String) -> String {
         switch mode {

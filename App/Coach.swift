@@ -327,9 +327,9 @@ struct CoachView: View {
         return "\(side) to move. Which pieces can influence the center?"
     }
     private func explain(_ level: Int) -> String {
-        var facts = [quick]
+        var facts = note.isEmpty ? [quick] : [note]
         if position.terminal { return quick }
-        if !note.isEmpty { facts.append(note) }
+        if !note.isEmpty && level>1 { facts.append(quick) }
         if level >= 2 {
             let forcing = position.moves.filter { $0.san.contains("x") || $0.san.contains("+") || $0.san.contains("#") }
             facts.append("\(position.moves.count) legal moves. " + (forcing.isEmpty ? "No immediate checks or captures." : "Checks or captures include " + forcing.prefix(5).map(\.san).joined(separator:", ") + "."))
@@ -458,12 +458,12 @@ struct CoachView: View {
                     .frame(minHeight:44)
             }
             Spacer()
-            if !voice.playing { Button {
+            if !voice.playing && !turns.isEmpty { Button {
                 voice.read(turns.last?.answer ?? explain(depth))
             } label: {
                 Label("Listen",systemImage:"speaker.wave.2").frame(minHeight:44)
             }.accessibilityLabel("Read latest answer")
-            } else {
+            } else if voice.playing {
             Button { voice.togglePause() } label: {
                 Image(systemName:voice.paused ? "play.fill" : "pause.fill").frame(width:44,height:44)
             }.accessibilityLabel(voice.paused ? "Resume speech" : "Pause speech")
@@ -530,8 +530,12 @@ struct CoachView: View {
 
     private var evidence: some View {
         VStack(alignment:.leading, spacing:8) {
-            Text(last == nil ? "Getting started" : note.isEmpty ? "About this position" : "Why this move?")
-                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            HStack{
+                Image(systemName:"lightbulb.fill").foregroundStyle(Color.sage)
+                Text(last == nil ? "The idea" : "After "+(last?.san ?? "")).font(.system(.title3,design:.serif).bold())
+                Spacer()
+                Button{voice.read(explain(depth))}label:{Image(systemName:"speaker.wave.2").frame(width:44,height:44)}.accessibilityLabel("Listen to explanation")
+            }
             Text(explain(depth)).lineSpacing(3).textSelection(.enabled)
             if depth >= 4 && !lines.isEmpty {
                 ScrollView(.horizontal, showsIndicators:false) {

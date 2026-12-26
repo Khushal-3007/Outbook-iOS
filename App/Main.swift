@@ -2,7 +2,7 @@ import SwiftUI
 @main struct Outbook:App{
  @StateObject var library=Library()
  @StateObject var log=TrainingLog()
- var body:some Scene{WindowGroup{Home().environmentObject(library).environmentObject(log).tint(.sage)}}
+ var body:some Scene{WindowGroup{Home().fontDesign(.rounded).environmentObject(library).environmentObject(log).tint(.sage)}}
 }
 struct Home:View{
  @EnvironmentObject var library:Library
@@ -24,23 +24,26 @@ struct Home:View{
  NavigationStack{LearnView(open:library.open,practice:{course=$0})}.tabItem{Label("Learn",systemImage:"book")}.tag(1)
  NavigationStack{List{
  Section("Start exploring"){
- Button{library.open("Free study","")}label:{ActionRow("New board","Play both sides from the starting position","plus")}
+ Button{library.open("Free study","")}label:{FeatureBanner("New board","Explore both sides","lightr")}
  NavigationLink{EditorView{library.save(Study(title:"Custom position",root:$0))}}label:{ActionRow("Set up a position","Place pieces or paste a FEN","slider.horizontal.3")}
  }
  NavigationLink("Saved positions & repertoire"){saved}
 
  Section("Recent studies"){if library.all.isEmpty{Text("Your moves save automatically. Return here to pick up where you left off.").foregroundStyle(.secondary)};studies}
- }.navigationTitle("Lab")}.tabItem{Label("Lab",systemImage:"square.grid.3x3")}.tag(2)
+ }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Lab")}.tabItem{Label("Lab",systemImage:"square.grid.3x3")}.tag(2)
  NavigationStack{List{
+ Section{
+ NavigationLink{TrainingView()}label:{FeatureBanner("Opening practice","Find the next move","lightn")}
+ }
  Section("Train"){
- NavigationLink{TrainingView()}label:{ActionRow("Practice openings","Choose a course and find the next move","scope")}
+
  NavigationLink{ReviewView()}label:{ActionRow("Review positions",log.dueCount>0 ? "\(log.dueCount) due today":"See upcoming reviews","calendar")}
  }
  Section("Look back"){
  NavigationLink{ImportView{library.save($0)}}label:{ActionRow("Review a game","Paste or open a completed PGN","square.and.arrow.down")}
  NavigationLink{MetricsView()}label:{ActionRow("Practice history","See attempts and hints used","chart.bar")}
  }
- }.navigationTitle("Play")}.tabItem{Label("Play",systemImage:"play.circle")}.tag(3)
+ }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Play")}.tabItem{Label("Play",systemImage:"play.circle")}.tag(3)
  NavigationStack{List{
  Section("My library"){
  NavigationLink("Bookmarks & repertoire"){saved}
@@ -51,7 +54,7 @@ struct Home:View{
  NavigationLink("Offline library"){Text("3,865 Lichess openings · CC0 · 48a8c0e\n8 draft courses · 12 concepts\nStockfish 16 · GPLv3\nDisservin chess-library · MIT").padding()}
  NavigationLink("Manage local data"){Form{Section{Button("Erase all data",role:.destructive){reset=true}}footer:{Text("Erases all studies, notes, practice results, conversations and preferences on this iPhone.")}}.navigationTitle("Local data")}
  }
- }.navigationTitle("You")}.tabItem{Label("You",systemImage:"person")}.tag(4)
+ }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("You")}.tabItem{Label("You",systemImage:"person")}.tag(4)
  }
  }else{NavigationStack{WelcomeView{skip in tab=skip ? 1:0;ready=true}}}
  }.scrollDismissesKeyboard(.interactively).fullScreenCover(isPresented:Binding(get:{library.active != nil},set:{if !$0{library.active=nil}})){
@@ -87,24 +90,24 @@ struct Home:View{
  return ScrollView{
  VStack(alignment:.leading,spacing:22){
  HStack(alignment:.firstTextBaseline){
- Text("Today").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+ Text("Outbook").font(.system(.largeTitle,design:.serif).bold()).accessibilityAddTraits(.isHeader)
  Spacer()
  Text(Date.now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
  }
  VStack(alignment:.leading,spacing:18){
- ViewThatFits(in:.horizontal){
- HStack(spacing:14){intro(recent).fixedSize(horizontal:true,vertical:false);Spacer(minLength:0);cover(recent)}
- VStack(alignment:.leading,spacing:12){intro(recent);cover(recent)}
+ HStack(alignment:.center,spacing:8){
+ intro(recent).frame(maxWidth:.infinity,alignment:.leading)
+ cover(recent).rotationEffect(.degrees(7)).shadow(color:.black.opacity(0.24),radius:10,y:6)
  }
  Button{
  if let recent{library.active=recent.id}else if let first{library.open(first.title,first.line)}
  }label:{
  HStack{Text(recent==nil ? "Start lesson":"Resume study");Spacer();Image(systemName:"arrow.right")}.font(.headline).padding(.horizontal,6).frame(minHeight:28)
- }.buttonStyle(.borderedProminent).controlSize(.large).tint(Color(red:0.23,green:0.34,blue:0.20)).foregroundStyle(.white)
- }.padding(18).background(.background,in:RoundedRectangle(cornerRadius:24))
+ }.buttonStyle(.borderedProminent).controlSize(.large).tint(.white).foregroundStyle(Color.forest)
+ }.padding(22).background(LinearGradient(colors:[Color.forest,Color(red:0.07,green:0.19,blue:0.18)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:30))
  VStack(alignment:.leading,spacing:12){
  HStack{
- Text("Practice").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+ Text("Your plan").font(.system(.title2,design:.serif).bold()).accessibilityAddTraits(.isHeader)
  Spacer()
  Menu{
  Picker("Daily goal",selection:$minutes){
@@ -131,13 +134,13 @@ struct Home:View{
  }
  func intro(_ recent:Study?)->some View{
  VStack(alignment:.leading,spacing:8){
- Text(recent==nil ? "FIRST LESSON":"CONTINUE").font(.caption.bold()).tracking(1.3).foregroundStyle(Color.sage)
- Text(recent?.title ?? "Italian Game").font(.system(.title2,design:.serif).bold())
- Text(recent.map{($0.node.ply?.san ?? "Start")+" · "+($0.node.fen.contains(" w ") ? "White to move":"Black to move")} ?? "Develop your pieces\nand control the center.").font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+ Text(recent==nil ? "FIRST LESSON":"CONTINUE").font(.caption.bold()).tracking(1.3).foregroundStyle(Color(red:0.78,green:0.90,blue:0.70))
+ Text(recent?.title ?? "Italian Game").font(.system(.title,design:.serif).bold()).foregroundStyle(.white)
+ Text(recent.map{($0.node.ply?.san ?? "Start")+" · "+($0.node.fen.contains(" w ") ? "White to move":"Black to move")} ?? "Develop your pieces\nand control the center.").font(.subheadline).foregroundStyle(.white.opacity(0.86)).fixedSize(horizontal:false,vertical:true)
  }
  }
  func cover(_ recent:Study?)->some View{
- Diagram(fen:recent?.node.fen ?? "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",flipped:recent?.flipped ?? false).frame(width:124,height:124).accessibilityHidden(true).allowsHitTesting(false)
+ Diagram(fen:recent?.node.fen ?? "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",flipped:recent?.flipped ?? false).frame(width:116,height:116).accessibilityHidden(true).allowsHitTesting(false)
  }
 }
 struct ActionRow:View{
@@ -167,3 +170,18 @@ func verify() async{
 
 
 
+
+struct FeatureBanner:View{
+ let title:String,detail:String,key:String
+ init(_ title:String,_ detail:String,_ key:String){self.title=title;self.detail=detail;self.key=key}
+ var body:some View{
+ HStack{
+ VStack(alignment:.leading,spacing:6){
+ Text(title).font(.system(.title2,design:.serif).bold())
+ Text(detail).font(.subheadline).opacity(0.86)
+ }.foregroundStyle(.white)
+ Spacer()
+ if let image=chessSprites[key]{Image(uiImage:image).resizable().scaledToFit().frame(width:64,height:64).accessibilityHidden(true)}
+ }.padding(16).background(Color.forest,in:RoundedRectangle(cornerRadius:20)).padding(.vertical,4)
+ }
+}

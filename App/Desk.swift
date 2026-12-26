@@ -34,40 +34,41 @@ struct Desk:View{
  }
  var body:some View{
  NavigationStack{
- ScrollView{
+ GeometryReader{geo in
  if let p=Position(fen:s.node.fen){
- VStack(alignment:.leading,spacing:10){
- HStack{
- HStack(spacing:7){
- Circle().fill(p.white ? Color.white:Color.black).overlay(Circle().stroke(.gray,lineWidth:1)).frame(width:14,height:14)
+ let boardSize=min(geo.size.width-24,geo.size.height*0.59)
+ VStack(spacing:0){
+ HStack(spacing:8){
+ Circle().fill(p.white ? Color.white:Color.black).overlay(Circle().stroke(.gray,lineWidth:1)).frame(width:13,height:13)
  Text(p.white ? "White to move":"Black to move").font(.subheadline.bold())
- }
  if !p.state.isEmpty{Text(p.state).font(.caption.bold())}
  Spacer()
- Button{change{$0.flipped.toggle()}}label:{Label("Flip",systemImage:"arrow.triangle.2.circlepath").font(.subheadline).frame(minWidth:64,minHeight:44)}
- }.padding(.horizontal,4)
+ if let i=s.canonical.firstIndex(of:s.cursor),s.checkpoint==nil{Text("\(i) / \(s.canonical.count-1)").monospacedDigit().foregroundStyle(.secondary)}
+ Button{change{$0.flipped.toggle()}}label:{Image(systemName:"arrow.triangle.2.circlepath").frame(width:44,height:44)}.accessibilityLabel("Flip board")
+ }.padding(.leading,20).padding(.trailing,9)
  if s.repetitions>=5 {Text("Draw by fivefold repetition")}
  else if s.repetitions>=3 || (Int(p.fen.components(separatedBy:" ")[4]) ?? 0)>=100 {Text("Draw claim available")}
+ Group{
  if p.terminal || s.repetitions>=5 {Diagram(fen:p.fen,flipped:s.flipped)}
  else {InteractiveBoard(position:p,flipped:s.flipped,last:s.node.ply?.uci ?? ""){m in change{_=$0.add(m)}}}
+ }.frame(width:boardSize)
+ timeline
  if s.checkpoint != nil {
- Button{command("return")}label:{Label("Return to lesson",systemImage:"arrow.uturn.backward").frame(maxWidth:.infinity,minHeight:32)}.buttonStyle(.borderedProminent)
+ Button{command("return")}label:{Label("Return to lesson",systemImage:"arrow.uturn.backward").font(.subheadline.bold()).frame(maxWidth:.infinity,minHeight:44).background(Color.sage.opacity(0.12),in:Capsule())}.padding(.horizontal)
  }
- if let i=s.canonical.firstIndex(of:s.cursor),s.checkpoint==nil{
- ProgressView(value:Double(i),total:Double(max(1,s.canonical.count-1))).accessibilityLabel("Lesson progress")
+ ScrollViewReader{reader in
+ ScrollView{
+ VStack(alignment:.leading,spacing:12){
+ Color.clear.frame(height:1).id("top")
+ if s.panel != 0{
+ Button("Back to coach",systemImage:"chevron.left"){change{$0.panel=0}}.frame(minHeight:44)
  }
- HStack{
- Text(s.checkpoint != nil ? "Exploring a variation" : s.canonical.isEmpty ? "Free study" : (s.cursor==s.canonical.last ? "End of line" : s.cursor==0 ? "Starting position" : "Step \(s.path.count-1) of \(s.canonical.count-1)")).font(.subheadline.bold())
- Spacer()
- Text(moveLabel(s.cursor)).font(.subheadline.monospaced().bold()).foregroundStyle(Color.sage)
- }
- if s.path.count==1{Text(s.next==nil ? "Tap a piece, then a highlighted square. You can also drag.":"Tap Next to follow the lesson, or make your own move to explore.").font(.subheadline).foregroundStyle(.secondary)}
- Picker("Panel",selection:Binding(get:{s.panel},set:{i in change{$0.panel=i}})){
- Text("Coach").tag(0);Text("Moves").tag(1);Text("Analysis").tag(2);Text("Branches").tag(3)
- }.pickerStyle(.segmented)
- panel(p).padding(14).background(.background,in:RoundedRectangle(cornerRadius:18))
+ panel(p)
  Text(openingName(s.path.map{s.nodes[$0]})).font(.footnote).foregroundStyle(.secondary)
- }.padding(.horizontal,14).padding(.bottom,36)
+ }.padding(.horizontal,20).padding(.bottom,22).frame(maxWidth:.infinity,alignment:.leading)
+ }.onChange(of:s.cursor){reader.scrollTo("top",anchor:.top)}.onChange(of:s.panel){reader.scrollTo("top",anchor:.top)}
+ }.background(Color(uiColor:.secondarySystemGroupedBackground),in:RoundedRectangle(cornerRadius:24))
+ }
  .task(id:id){
  guard phase == .active,!stopped,s.repetitions<5 else{return}
  let key=id
@@ -111,20 +112,47 @@ struct Desk:View{
  let parts=s.nodes[k].fen.split(separator:" ")
  return String(parts[5])+(parts[1]=="w" ? ". ":"… ")+m.san
  }
+ var timeline:some View{
+ let path=s.checkpoint==nil && !s.canonical.isEmpty ? s.canonical:s.path
+ return ScrollViewReader{reader in
+ ScrollView(.horizontal,showsIndicators:false){
+ LazyHStack(spacing:4){
+ ForEach(path,id:\.self){i in
+ Button{go(i)}label:{
+ Text(moveLabel(i)).font(.system(.subheadline,design:.rounded).weight(.semibold))
+ .foregroundStyle(i==s.cursor ? Color.white:Color.primary)
+ .padding(.horizontal,12).frame(height:32)
+ .background(i==s.cursor ? Color.forest:Color.clear,in:Capsule())
+ .frame(minHeight:44).contentShape(Rectangle())
+ }.id(i).accessibilityAddTraits(i==s.cursor ? .isSelected:[])
+ }
+ }.padding(.horizontal,12)
+ }.onChange(of:s.cursor,initial:true){reader.scrollTo(s.cursor,anchor:.center)}
+ }.frame(height:52)
+ }
  func controls(_ p:Position)->some View{
  HStack(spacing:10){
- Button{command("back")}label:{Image(systemName:"chevron.left").frame(width:48,height:48).background(Color.sage.opacity(0.1),in:Circle())}.disabled(s.cursor==0).accessibilityLabel("Previous move")
  Menu{
- ForEach(p.moves,id:\.self){m in Button(m.san){change{_=$0.add(m.uci)}}}
- }label:{Label("Legal moves",systemImage:"list.bullet").font(.subheadline.weight(.medium)).frame(maxWidth:.infinity,minHeight:48).contentShape(Rectangle())}.disabled(p.terminal || s.repetitions>=5)
- if s.next != nil{
- Button{command("next")}label:{HStack{Text("Next");Image(systemName:"chevron.right")}.font(.headline).frame(minWidth:76,minHeight:32)}.buttonStyle(.borderedProminent)
- }else if s.cursor==s.canonical.last && Course.all.contains(where:{$0.title==s.title}){
- Button("Practice"){practice=true}.buttonStyle(.borderedProminent).controlSize(.large)
- }else{
- Button("Save"){command("save")}.buttonStyle(.bordered).controlSize(.large)
+ Picker("Study tools",selection:Binding(get:{s.panel},set:{i in change{$0.panel=i}})){
+ Label("Coach",systemImage:"bubble.left").tag(0)
+ Label("Move history",systemImage:"clock").tag(1)
+ Label("Analysis",systemImage:"chart.bar").tag(2)
+ Label("Branches",systemImage:"arrow.triangle.branch").tag(3)
  }
- }.padding(.horizontal,18).padding(.vertical,8).background(.regularMaterial)
+ Menu("Legal moves"){
+ ForEach(p.moves,id:\.self){m in Button(m.san){change{_=$0.add(m.uci)}}}
+ }.disabled(p.terminal || s.repetitions>=5)
+ }label:{Label("Tools",systemImage:"slider.horizontal.3").font(.subheadline.bold()).frame(minWidth:88,minHeight:46)}.buttonStyle(.glass)
+ Spacer()
+ Button{command("back")}label:{Image(systemName:"chevron.left").frame(width:34,height:34)}.buttonStyle(.glass).disabled(s.cursor==0).accessibilityLabel("Previous move")
+ if let next=s.next{
+ Button{command("next")}label:{HStack{Text("Next");Text(s.nodes[next].ply?.san ?? "").fontWeight(.bold);Image(systemName:"chevron.right").font(.caption)}.frame(minWidth:98,minHeight:34)}.buttonStyle(.glassProminent).tint(.forest)
+ }else if s.cursor==s.canonical.last && Course.all.contains(where:{$0.title==s.title}){
+ Button("Practice"){practice=true}.buttonStyle(.glassProminent).controlSize(.large).tint(.forest)
+ }else{
+ Button("Save position"){command("save")}.buttonStyle(.glassProminent).controlSize(.large).tint(.forest)
+ }
+ }.padding(.horizontal,16).padding(.vertical,7)
  }
  @ViewBuilder func panel(_ p:Position)->some View{
  switch s.panel{
