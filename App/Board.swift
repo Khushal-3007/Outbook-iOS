@@ -36,8 +36,10 @@ struct Diagram:View {
  if last.contains(name){ Color.yellow.opacity(0.36) }
  if selected==name {Rectangle().strokeBorder(.yellow,lineWidth:3)}
  if c != "." {
- if letters {Text(c.uppercased()).font(.system(size:side*0.55,weight:.heavy)).foregroundStyle(c.isUppercase ? .white:.black).shadow(radius:1)}
- else { Image((c.isUppercase ? "light":"dark")+c.lowercased()).resizable().scaledToFit() }
+ if !letters,let sprite=chessSprites[(c.isUppercase ? "light":"dark")+c.lowercased()] {
+ Image(uiImage:sprite).renderingMode(.original).resizable().frame(width:side*0.98,height:side*0.98)
+ } else {Text(c.uppercased()).font(.system(size:side*0.55,weight:.heavy)).foregroundStyle(c.isUppercase ? .white:.black).shadow(radius:1)}
+ 
  }
  if dots && targets.contains(name) {
  if c=="." {Circle().fill(.black.opacity(0.27)).padding(side*0.35)}
