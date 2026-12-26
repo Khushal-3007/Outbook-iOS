@@ -106,7 +106,7 @@ struct InteractiveBoard:View{
  }
  }
 }
-private let chessSprites:[String:UIImage] = {
+let chessSprites:[String:UIImage] = {
  var result=[String:UIImage]()
  for side in ["light","dark"] {
  for piece in "pnbrqk" {

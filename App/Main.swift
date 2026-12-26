@@ -14,7 +14,11 @@ struct Home:View{
  @State var reset=false
  var body:some View{
  Group{
- if ready || CommandLine.arguments.contains("-verify"){
+ if CommandLine.arguments.contains("-practicePreview"){
+ NavigationStack{TrainingView()}
+ }else if CommandLine.arguments.contains("-editorPreview"){
+ NavigationStack{EditorView{_ in }}
+ }else if ready || CommandLine.arguments.contains("-verify"){
  TabView(selection:$tab){
  NavigationStack{today}.tabItem{Label("Today",systemImage:"sun.max")}.tag(0)
  NavigationStack{LearnView(open:library.open,practice:{course=$0})}.tabItem{Label("Learn",systemImage:"book")}.tag(1)
@@ -58,7 +62,9 @@ struct Home:View{
  .task{await verify()
  if CommandLine.arguments.contains("-deskPreview"),let first=Course.all.first{
  library.open(first.title,first.line)
- if var d=library.all.first,d.canonical.count>3 {d.cursor=d.canonical[3];library.save(d)}
+ if var d=library.all.first,d.canonical.count>3 {d.cursor=d.canonical[3]
+ if CommandLine.arguments.contains("-variation"){_ = d.add("d6")}
+ library.save(d)}
  }
  }
  }
@@ -97,7 +103,16 @@ struct Home:View{
  }.buttonStyle(.borderedProminent).controlSize(.large).tint(Color(red:0.23,green:0.34,blue:0.20)).foregroundStyle(.white)
  }.padding(18).background(.background,in:RoundedRectangle(cornerRadius:24))
  VStack(alignment:.leading,spacing:12){
+ HStack{
  Text("Practice").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+ Spacer()
+ Menu{
+ Picker("Daily goal",selection:$minutes){
+ ForEach([15,30,60],id:\.self){Text("\($0) minutes").tag($0)}
+ if ![15,30,60].contains(minutes){Text("\(minutes) minutes").tag(minutes)}
+ }
+ }label:{Label("\(minutes) min goal",systemImage:"clock").font(.subheadline.weight(.medium)).frame(minHeight:44)}
+ }
  VStack(spacing:0){
  if due>0{NavigationLink{ReviewView()}label:{ActionRow("Review \(due) due","Revisit positions from earlier sessions","clock.arrow.circlepath",true)};Divider()}
  NavigationLink{TrainingView()}label:{ActionRow("Practice an opening","Test your memory on the board","scope",true)}
@@ -105,9 +120,9 @@ struct Home:View{
  Button{tab=1}label:{ActionRow("Browse lessons","Openings and chess basics","book",true)}
  }.padding(.horizontal,16).background(.background,in:RoundedRectangle(cornerRadius:20))
  }
- if !library.all.isEmpty{
- HStack{Text("Recent studies").font(.title2.bold());Spacer();Button("View all"){tab=2}.frame(minHeight:44)}
- ForEach(library.all.prefix(3)){d in Button{library.active=d.id}label:{ActionRow(d.title,d.touched.formatted(.relative(presentation:.named)),"clock",true)}}
+ if library.all.count>1{
+ HStack{Text("Other studies").font(.title2.bold());Spacer();Button("View all"){tab=2}.frame(minHeight:44)}
+ ForEach(library.all.dropFirst().prefix(3)){d in Button{library.active=d.id}label:{ActionRow(d.title,d.touched.formatted(.relative(presentation:.named)),"clock",true)}}
  }else{
  Button{tab=2}label:{ActionRow("Explore freely","Try your own moves in the Lab","square.grid.3x3",true)}
  }

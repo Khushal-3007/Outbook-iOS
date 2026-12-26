@@ -172,7 +172,7 @@ private struct PracticeRound: View {
                         Diagram(fen:after.fen,flipped:flipped != item.black,last:key.uci)
                             .accessibilityLabel("After \(item.answer)")
                     } else {
-                        InteractiveBoard(position:pos, flipped:flipped != item.black, last:hints >= 2 ? String(key.uci.dropFirst(2).prefix(2)) : "") { token in
+                        InteractiveBoard(position:pos, flipped:flipped != item.black, last:pos.moves.first(where:{$0.san==move})?.uci ?? (hints >= 2 ? String(key.uci.dropFirst(2).prefix(2)) : "")) { token in
                             if let ply = pos.moves.first(where: { $0.uci == token }) { move = ply.san }
                         }
                     }
@@ -283,8 +283,8 @@ struct TrainingView: View {
                             Button { skill = mode } label: {
                                 HStack {
                                     VStack(alignment:.leading) {
-                                        Text(mode).font(.headline)
-                                        Text(description(mode)).font(.subheadline).foregroundStyle(.secondary)
+                                        Text(["Recall":"Remember the line","Reason":"Explain your move","Adapt":"Handle a surprise","Transfer":"Try a new position"][mode] ?? mode).font(.headline).foregroundStyle(Color.primary)
+                                        Text(description(mode)).font(.subheadline).foregroundStyle(Color.secondary).multilineTextAlignment(.leading)
                                     }
                                     Spacer()
                                     if skill == mode { Image(systemName:"checkmark") }

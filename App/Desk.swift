@@ -57,7 +57,7 @@ struct Desk:View{
  ProgressView(value:Double(i),total:Double(max(1,s.canonical.count-1))).accessibilityLabel("Lesson progress")
  }
  HStack{
- Text(s.checkpoint != nil ? "Exploring a variation" : s.canonical.isEmpty ? "Free study" : (s.cursor==s.canonical.last ? "End of line":"Step \(s.path.count-1) of \(s.canonical.count-1)")).font(.subheadline.bold())
+ Text(s.checkpoint != nil ? "Exploring a variation" : s.canonical.isEmpty ? "Free study" : (s.cursor==s.canonical.last ? "End of line" : s.cursor==0 ? "Starting position" : "Step \(s.path.count-1) of \(s.canonical.count-1)")).font(.subheadline.bold())
  Spacer()
  Text(moveLabel(s.cursor)).font(.subheadline.monospaced().bold()).foregroundStyle(Color.sage)
  }
@@ -133,7 +133,7 @@ struct Desk:View{
  case 2:
  Picker("Search",selection:$preset){Text("Quick").tag(0);Text("Balanced").tag(1);Text("Deep").tag(2)}
  if stopped || token != id {Button(stopped ? "Resume analysis":"Stop search"){stopped.toggle()}.buttonStyle(.bordered)}
- Text("Positive scores favor White. Tap a line to preview it.").font(.footnote).foregroundStyle(.secondary)
+ Text("Stockfish · Positive scores favor White. Tap a line to preview it.").font(.footnote).foregroundStyle(.secondary)
  if results.isEmpty && !stopped{Text(token==id ? "No verified line":"Analyzing…")}
  ForEach(results.indices,id:\.self){i in
  let c=results[i]

@@ -24,3 +24,13 @@ xcrun simctl io "$id" screenshot desk.png
 xcrun simctl launch --terminate-running-process "$id" com.khushal.outbook
 sleep 4
 xcrun simctl io "$id" screenshot welcome.png
+
+for screen in practice editor; do
+ xcrun simctl launch --terminate-running-process "$id" com.khushal.outbook "-${screen}Preview"
+ sleep 4
+ xcrun simctl io "$id" screenshot "$screen.png"
+done
+xcrun simctl ui "$id" appearance dark
+xcrun simctl launch --terminate-running-process "$id" com.khushal.outbook -verify -deskPreview -variation
+sleep 5
+xcrun simctl io "$id" screenshot variation.png

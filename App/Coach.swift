@@ -34,10 +34,12 @@ private func attachMic(_ input: AVAudioInputNode, request: SFSpeechAudioBufferRe
     @Published var waiting = false
     @Published var status = ""
     @Published var draft = ""
+    @Published var playing = false
     @Published var paused = false
 
     func end() {
         generation = UUID()
+        playing = false
         player.stopSpeaking(at: .immediate)
         paused = false
         if let capture {
@@ -89,6 +91,15 @@ private func attachMic(_ input: AVAudioInputNode, request: SFSpeechAudioBufferRe
             let rate = Float(UserDefaults.standard.double(forKey: "coachSpeed"))
             utterance.rate = (0.25...0.75).contains(rate) ? rate : 0.47
             player.speak(utterance)
+            playing=true
+            let id=generation
+            Task { [weak self] in
+                repeat {
+                    try? await Task.sleep(for:.milliseconds(250))
+                    guard let self, self.generation==id else {return}
+                    if !self.player.isSpeaking && !self.player.isPaused {self.playing=false;return}
+                } while true
+            }
         } catch { status = "Playback unavailable. Read the text below." }
     }
 
@@ -447,17 +458,19 @@ struct CoachView: View {
                     .frame(minHeight:44)
             }
             Spacer()
-            Button {
+            if !voice.playing { Button {
                 voice.read(turns.last?.answer ?? explain(depth))
             } label: {
-                Image(systemName:"speaker.wave.2").frame(width:44,height:44)
+                Label("Listen",systemImage:"speaker.wave.2").frame(minHeight:44)
             }.accessibilityLabel("Read latest answer")
+            } else {
             Button { voice.togglePause() } label: {
                 Image(systemName:voice.paused ? "play.fill" : "pause.fill").frame(width:44,height:44)
             }.accessibilityLabel(voice.paused ? "Resume speech" : "Pause speech")
             Button { voice.end() } label: {
                 Image(systemName:"stop.fill").frame(width:44,height:44)
-            }.accessibilityLabel("Stop speech or microphone")
+            }.accessibilityLabel("Stop speech")
+            }
         }.buttonStyle(.borderless)
     }
 
@@ -517,7 +530,7 @@ struct CoachView: View {
 
     private var evidence: some View {
         VStack(alignment:.leading, spacing:8) {
-            Text(note.isEmpty ? "About this position" : "Why this move?")
+            Text(last == nil ? "Getting started" : note.isEmpty ? "About this position" : "Why this move?")
                 .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             Text(explain(depth)).lineSpacing(3).textSelection(.enabled)
             if depth >= 4 && !lines.isEmpty {

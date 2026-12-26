@@ -99,9 +99,12 @@ struct EditorView: View {
             HStack {
                 Button("Flip", systemImage:"arrow.triangle.2.circlepath") { flipped.toggle() }
                 Spacer()
-                Button("Clear") { blank = true; replacing = true }
-                Button("Reset") { blank = false; replacing = true }
+                Menu("Board options",systemImage:"ellipsis.circle"){
+                    Button("Reset to start"){blank=false;replacing=true}
+                    Button("Clear board",role:.destructive){blank=true;replacing=true}
+                }
             }.buttonStyle(.borderless)
+            Text("Choose a piece below, then tap a square. Drag to move a piece.").font(.footnote).foregroundStyle(.secondary)
             Diagram(fen: draft.fen, flipped: flipped, tap: { name in
                 if let i = square(name) { draft.place(tool, at: i) }
             }, drag: { from, to in
@@ -115,7 +118,7 @@ struct EditorView: View {
                 HStack(spacing: 3) {
                     ForEach(Array(pieces), id: \.self) { piece in
                         Button { tool = piece } label: {
-                            Image((piece.isUppercase ? "light" : "dark") + piece.lowercased())
+                            Image(uiImage:chessSprites[(piece.isUppercase ? "light" : "dark") + piece.lowercased()] ?? UIImage())
                                 .resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 44)
                                 .background(Color.sage.opacity(tool == piece ? 0.4 : 0.09), in: RoundedRectangle(cornerRadius: 8))
                                 .overlay { if tool == piece { RoundedRectangle(cornerRadius: 8).stroke(Color.sage, lineWidth: 2) } }
