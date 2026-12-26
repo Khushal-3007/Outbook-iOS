@@ -160,13 +160,13 @@ private struct PracticeRound: View {
     var body: some View {
         ScrollView {
             if let pos = item.position, let key = pos.moves.first(where: { $0.san == item.answer }), let after = pos.play(key.uci) {
-                VStack(alignment:.leading,spacing:14) {
+                VStack(alignment:.leading,spacing:10) {
                     HStack {
                         Text(item.course).font(.headline)
                         Spacer()
                         Button("Flip",systemImage:"arrow.triangle.2.circlepath") { flipped.toggle() }.labelStyle(.iconOnly).frame(width:44,height:44)
                     }
-                    Text(item.prompt).font(.title3.weight(.medium))
+                    Text(item.prompt).font(.headline).fixedSize(horizontal:false,vertical:true).padding(.bottom,4)
                     if let result { feedback(result) }
                     if result != nil || hints == 6 {
                         Diagram(fen:after.fen,flipped:flipped != item.black,last:key.uci)
@@ -205,7 +205,7 @@ private struct PracticeRound: View {
                         Text(move.isEmpty ? "Tap a piece and its destination to select your move." : "Change your move before submitting. Hints count as assisted.").font(.footnote).foregroundStyle(.secondary)
                     }
                     if let error = log.error { Text(error).foregroundStyle(.red) }
-                }.padding()
+                }.padding(16).glide(move).glide(hints).glide(result?.id)
             } else {
                 ContentUnavailableView("Position unavailable",systemImage:"exclamationmark.triangle",description:Text("The course line could not be replayed."))
                 Button("Skip position", action:next)
@@ -293,14 +293,14 @@ struct TrainingView: View {
                         }
                     }
                     Section {
-                        Text("Select a move on the board, then submit when ready.").font(.subheadline).foregroundStyle(.secondary)
+                        Label("Select a move, then tap Submit.",systemImage:"hand.tap").font(.subheadline).foregroundStyle(.secondary)
                     } footer: {
                         Text(pool.isEmpty ? "No position for this side. Select Either to continue." : "\(pool.count) available · Due positions first, then new examples. Draft course material.")
                     }
                     if let error = log.error { Text(error).foregroundStyle(.red) }
                 }
             }
-        }.safeAreaInset(edge:.bottom){
+        }.glide(skill).glide(side).glide(shown).safeAreaInset(edge:.bottom){
             if active == nil {
                 Button(action:choose){Text("Start practice").frame(maxWidth:.infinity)}
                     .buttonStyle(.borderedProminent).controlSize(.large).disabled(pool.isEmpty)

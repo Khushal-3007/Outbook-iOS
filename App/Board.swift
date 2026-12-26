@@ -1,15 +1,40 @@
 import SwiftUI
 import AudioToolbox
 extension Color {
- static let forest=Color(red:0.07,green:0.29,blue:0.24)
- static let sage=Color(uiColor:UIColor { $0.userInterfaceStyle == .dark ? UIColor(red:0.53,green:0.86,blue:0.72,alpha:1) : UIColor(red:0.06,green:0.35,blue:0.28,alpha:1) })
- static let paper=Color(uiColor:UIColor { $0.userInterfaceStyle == .dark ? UIColor(red:0.065,green:0.07,blue:0.06,alpha:1) : UIColor(red:0.97,green:0.965,blue:0.94,alpha:1) })
+ static let forest=Color(red:0.18,green:0.31,blue:0.56)
+ static let sage=Color(uiColor:UIColor { $0.userInterfaceStyle == .dark ? UIColor(red:0.64,green:0.79,blue:1,alpha:1) : UIColor(red:0.17,green:0.31,blue:0.58,alpha:1) })
+ static let paper=Color(uiColor:UIColor { $0.userInterfaceStyle == .dark ? UIColor(red:0.06,green:0.075,blue:0.11,alpha:1) : UIColor(red:0.946,green:0.955,blue:0.974,alpha:1) })
 }
 func pieceName(_ c:Character)->String {
  let names=["p":"pawn","b":"bishop","n":"knight","k":"king","q":"queen","r":"rook"]
  return c=="." ? "empty":(c.isUppercase ? "White ":"Black ")+(names[c.lowercased()] ?? "")
 }
+extension View {
+ func glide<V:Equatable>(_ value:V)->some View {modifier(Glide(value:value))}
+ func boardFinish()->some View {shadow(color:.black.opacity(0.10),radius:8,y:4)}
+}
+private struct Glide<V:Equatable>:ViewModifier {
+ let value:V
+ @Environment(\.accessibilityReduceMotion) var reduce
+ func body(content:Content)->some View {content.animation(reduce ? nil:.smooth(duration:0.26),value:value)}
+}
 struct Diagram:View {
+ @Environment(\.accessibilityReduceMotion) private var reduce
+ @State private var origin=[Int:Int]()
+ private func glidePieces(_ old:String,_ new:String){
+ guard !reduce else{return}
+ let before=squares(old),after=squares(new)
+ guard before.count==64,after.count==64 else{return}
+ let changed=(0..<64).filter{before[$0] != after[$0]}
+ guard changed.count<=4 else{return}
+ var delta=[Int:Int]()
+ for dest in changed where after[dest] != "."{
+ if let src=changed.first(where:{before[$0]==after[dest] && after[$0]=="."}){delta[dest]=src}
+ }
+ origin=delta
+ DispatchQueue.main.async{withAnimation(.easeOut(duration:0.21)){origin=[:]}}
+ }
+
  let fen:String
  let flipped:Bool
  var selected:String?=nil
@@ -31,16 +56,19 @@ struct Diagram:View {
  let name=squareName(i)
  let c=a.count==64 ? a[i]:Character(".")
  let dark=(i/8+i%8)%2==1
- let base=theme==0 ? Color(red:0.38,green:0.56,blue:0.49) : theme==1 ? Color(red:0.39,green:0.49,blue:0.56):Color.brown
+ let base=theme==0 ? Color(red:0.48,green:0.58,blue:0.70) : theme==1 ? Color(red:0.39,green:0.56,blue:0.49):Color.brown
  ZStack{
  dark ? base:Color(red:0.94,green:0.92,blue:0.84)
- if last.contains(name){ Color.yellow.opacity(0.48) }
+ if last.contains(name){ Color.orange.opacity(0.42) }
  if selected==name {Rectangle().strokeBorder(.yellow,lineWidth:3)}
  if c != "." {
+ Group{
  if !letters,let sprite=chessSprites[(c.isUppercase ? "light":"dark")+c.lowercased()] {
- Image(uiImage:sprite).renderingMode(.original).resizable().frame(width:side*0.91,height:side*0.91)
+ Image(uiImage:sprite).renderingMode(.original).resizable().frame(width:side*0.87,height:side*0.87)
  } else {Text(c.uppercased()).font(.system(size:side*0.55,weight:.heavy)).foregroundStyle(c.isUppercase ? .white:.black).shadow(radius:1)}
- 
+ }
+ .offset(x:CGFloat((origin[i] ?? i)%8-i%8)*side*(flipped ? -1:1),y:CGFloat((origin[i] ?? i)/8-i/8)*side*(flipped ? -1:1))
+ .scaleEffect(selected==name ? 1.11:1)
  }
  if dots && targets.contains(name) {
  if c=="." {Circle().fill(.black.opacity(0.27)).padding(side*0.35)}
@@ -54,6 +82,7 @@ struct Diagram:View {
  .frame(width:side,height:side).contentShape(Rectangle())
  .accessibilityElement(children:.ignore).accessibilityLabel("\(name), \(pieceName(c))\(targets.contains(name) ? ", legal destination":"")")
  .accessibilityAction{tap?(name)}
+ .zIndex(origin[i] == nil ? 0:1)
  .offset(x:CGFloat(j%8)*side,y:CGFloat(j/8)*side)
  }
  }.frame(width:side*8,height:side*8,alignment:.topLeading)
@@ -66,7 +95,9 @@ struct Diagram:View {
  guard let a=index(v.startLocation),let b=index(v.location) else{return}
  if a==b {tap?(a)} else {drag?(a,b)}
  },including:tap==nil ? .none:.all)
- }.aspectRatio(1,contentMode:.fit).clipShape(RoundedRectangle(cornerRadius:12))
+ }.aspectRatio(1,contentMode:.fit).clipShape(RoundedRectangle(cornerRadius:10))
+ .onChange(of:fen){old,new in glidePieces(old,new)}
+ .glide(selected).glide(flipped)
  }
 }
 struct InteractiveBoard:View{

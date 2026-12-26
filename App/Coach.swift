@@ -536,7 +536,7 @@ struct CoachView: View {
                 Spacer()
                 Button{voice.read(explain(depth))}label:{Image(systemName:"speaker.wave.2").frame(width:44,height:44)}.accessibilityLabel("Listen to explanation")
             }
-            Text(explain(depth)).lineSpacing(3).textSelection(.enabled)
+            Text(explain(depth)).contentTransition(.opacity).glide(context).glide(depth).lineSpacing(3).textSelection(.enabled)
             if depth >= 4 && !lines.isEmpty {
                 ScrollView(.horizontal, showsIndicators:false) {
                     HStack {
@@ -555,7 +555,7 @@ struct CoachView: View {
         VStack(alignment: .leading, spacing: 8) {
             evidence
             compose
-            controls
+            controls.glide(voice.playing)
             if loaded == context {
                 if !errorText.isEmpty { Text(errorText).font(.footnote).foregroundStyle(.red) }
                 if let latest = turns.last {

@@ -41,7 +41,7 @@ struct WelcomeView: View {
                         Text("Think beyond the book.").font(.headline).foregroundStyle(Color.sage)
                         if let p = Position(fen:startFEN)?.play("e4")?.play("e5")?.play("Nf3") {
                             Diagram(fen:p.fen,flipped:false,last:"g1f3")
-                                .frame(maxWidth:224).rotationEffect(.degrees(-5)).shadow(color:.black.opacity(0.14),radius:14,y:8).padding(.vertical,18).allowsHitTesting(false)
+                                .frame(maxWidth:246).shadow(color:.black.opacity(0.14),radius:14,y:8).padding(.vertical,18).allowsHitTesting(false)
                                 .accessibilityElement(children:.ignore)
                                 .accessibilityLabel("Opening position after e4, e5, knight to f3. Black to move.")
                         }
@@ -55,7 +55,7 @@ struct WelcomeView: View {
                 .background(Color.paper)
             }
         }
-        .scrollDismissesKeyboard(.interactively)
+        .glide(stage).scrollDismissesKeyboard(.interactively)
         .tint(Color.sage)
         .toolbar {
             if stage == 1 || stage == 2 {

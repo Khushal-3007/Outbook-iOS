@@ -95,7 +95,7 @@ struct EditorView: View {
     }
 
     private var board: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             HStack {
                 Button("Flip", systemImage:"arrow.triangle.2.circlepath") { flipped.toggle() }
                 Spacer()
@@ -196,11 +196,11 @@ struct EditorView: View {
 
     var body: some View {
         Form {
-            Section { board } footer: { Text("Choose a piece and tap to place it, or drag an existing piece. A FEN has no earlier repetition history.") }
+            Section { board.listRowInsets(EdgeInsets(top:0,leading:0,bottom:0,trailing:0)).listRowBackground(Color.clear) }
             settings
             notation
         }
-        .navigationTitle("Position editor").navigationBarTitleDisplayMode(.inline)
+        .glide(tool).scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Position editor").navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 6) {

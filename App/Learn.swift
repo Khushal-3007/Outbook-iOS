@@ -38,9 +38,9 @@ private func lessonDiagram(_ line: String) -> some View {
     let end = line.split(separator: " ").reduce(Position(fen: startFEN)) { $0?.play(String($1)) }
     return VStack(alignment: .leading, spacing: 12) {
         if let end {
-            Diagram(fen: end.fen, flipped: false).aspectRatio(1, contentMode: .fit)
+            Diagram(fen: end.fen, flipped: false).frame(maxWidth:310).boardFinish().frame(maxWidth:.infinity).padding(.vertical,6)
         }
-        Text(line).font(.body.monospaced()).foregroundStyle(.secondary)
+        Text(line).font(.system(.subheadline,design:.rounded).weight(.medium)).foregroundStyle(.secondary)
     }
 }
 
@@ -70,7 +70,7 @@ struct LearnView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing:12){
                                 if let pos=c.line.split(separator:" ").prefix(6).reduce(Position(fen:startFEN),{ $0?.play(String($1)) }){
-                                    Diagram(fen:pos.fen,flipped:false).frame(width:78,height:78).allowsHitTesting(false).accessibilityHidden(true)
+                                    Diagram(fen:pos.fen,flipped:false).frame(width:72,height:72).allowsHitTesting(false).accessibilityHidden(true)
                                 }
                                 VStack(alignment:.leading,spacing:5){
                             Text(c.title).font(.system(.headline,design:.serif).bold())
@@ -94,7 +94,7 @@ struct LearnView: View {
 
             }.font(.footnote).foregroundStyle(.secondary)
         }
-        .navigationTitle("Learn")
+        .glide(basics).navigationTitle("Learn")
         .searchable(text: $query, prompt: "Course or concept")
         .scrollContentBackground(.hidden).background(Color.paper)
     }
@@ -254,7 +254,7 @@ private struct BookPage: View {
         List {
             Section(row.eco) {
                 Text(row.name).font(.title2.bold())
-                Diagram(fen: row.position + " 0 1", flipped: false).aspectRatio(1, contentMode: .fit)
+                Diagram(fen: row.position + " 0 1", flipped: false).frame(maxWidth:310).boardFinish().frame(maxWidth:.infinity).padding(.vertical,6)
                 Text(row.san).textSelection(.enabled)
                 Button("Explore on the board") { open(row.name, row.line) }
             }
