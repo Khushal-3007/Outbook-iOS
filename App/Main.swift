@@ -51,7 +51,7 @@ struct Home:View{
  let n=study.nodes[i]
  if n.saved || !n.side.isEmpty {Button("\(n.side) \(study.title) · \(n.label) \(n.ply?.san ?? "")"){var d=study;d.jump(i);library.save(d)}}
  }
- }.navigationTitle("Saved lines")}
+ }}.navigationTitle("Saved lines")}
  var today:some View{
  ScrollView{
  VStack(alignment:.leading,spacing:20){
@@ -85,4 +85,5 @@ func verify() async{
  let report="branch \(valid) coach \(verifyCoach()) pgn \(verifyPGN()) courses \(Course.all.count) diagnostics \(Drill.checks.allSatisfy{$0.position?.play($0.answer) != nil}) bestmove \(lines.first?.san.joined(separator:" ") ?? "missing")"
  try? report.write(to:URL.documentsDirectory.appending(path:"report.log"),atomically:true,encoding:.utf8)
 }
+
 

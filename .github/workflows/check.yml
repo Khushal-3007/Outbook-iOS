@@ -7,5 +7,6 @@ jobs:
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
-      - run: export DEVELOPER_DIR=/Contents/Developer; xcrun --sdk iphoneos swiftc -target arm64-apple-ios26.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -import-objc-header Native/Core.h -parse-as-library -typecheck App/*.swift
+      - run: export DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort | tail -1)/Contents/Developer; xcrun --sdk iphoneos swiftc -target arm64-apple-ios26.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -import-objc-header Native/Core.h -parse-as-library -typecheck App/*.swift
+
 
