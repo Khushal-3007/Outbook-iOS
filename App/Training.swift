@@ -180,7 +180,7 @@ private struct PracticeRound: View {
                         HStack {
                             Text(item.black ? "Black to move" : "White to move").font(.headline)
                             Spacer()
-                            Menu(move.isEmpty ? "Legal moves" : move) {
+                            Menu(move.isEmpty ? "Legal moves" : "Selected · "+move) {
                                 ForEach(pos.moves,id:\.uci) { ply in Button(ply.san) { move = ply.san } }
                             }
                         }
@@ -194,15 +194,15 @@ private struct PracticeRound: View {
                         }
                         if hints > 0 { Text(hint(key.uci)).foregroundStyle(.secondary) }
                         HStack {
-                            Button(hints == 6 ? "Shown" : hints == 4 ? "Reveal" : hints == 5 ? "Show" : "Hint \(hints+1) of 6") {
+                            Button(hints == 6 ? "Shown" : hints == 4 ? "Reveal answer" : hints == 5 ? "Show move" : "Hint \(hints+1) of 6") {
                                 hints += 1
                             }.disabled(hints == 6)
                             Spacer()
-                            Button("Submit \(move)") {
+                            Button(move.isEmpty ? "Submit" : "Submit \(move)") {
                                 result = log.record(item,move:move,reason:reason,hints:hints,started:start,exposed:exposed)
                             }.disabled(move.isEmpty || (!choices.isEmpty && reason.isEmpty)).buttonStyle(.borderedProminent)
                         }.controlSize(.large)
-                        Text("Hints and quick retries count as assisted.").font(.footnote).foregroundStyle(.secondary)
+                        Text(move.isEmpty ? "Tap a piece and its destination to select your move." : "Change your move before submitting. Hints count as assisted.").font(.footnote).foregroundStyle(.secondary)
                     }
                     if let error = log.error { Text(error).foregroundStyle(.red) }
                 }.padding()
@@ -293,12 +293,18 @@ struct TrainingView: View {
                         }
                     }
                     Section {
-                        Button("Start practice",action:choose).disabled(pool.isEmpty)
+                        Text("Select a move on the board, then submit when ready.").font(.subheadline).foregroundStyle(.secondary)
                     } footer: {
                         Text(pool.isEmpty ? "No position for this side. Select Either to continue." : "\(pool.count) available · Due positions first, then new examples. Draft course material.")
                     }
                     if let error = log.error { Text(error).foregroundStyle(.red) }
                 }
+            }
+        }.safeAreaInset(edge:.bottom){
+            if active == nil {
+                Button(action:choose){Text("Start practice").frame(maxWidth:.infinity)}
+                    .buttonStyle(.borderedProminent).controlSize(.large).disabled(pool.isEmpty)
+                    .padding(.horizontal).padding(.vertical,8).background(.regularMaterial)
             }
         }.navigationTitle(active == nil ? "Opening practice" : skill).navigationBarTitleDisplayMode(.inline)
     }

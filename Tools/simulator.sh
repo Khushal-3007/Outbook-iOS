@@ -12,3 +12,15 @@ cat report.log
 grep -q "branch true coach true pgn true courses 8 diagnostics true bestmove" report.log && ! grep -q missing report.log
 
 
+
+for tab in 1 2 3 4; do
+  SIMCTL_CHILD_OUTBOOK_TAB="$tab" xcrun simctl launch --terminate-running-process "$id" com.khushal.outbook -verify
+  sleep 4
+  xcrun simctl io "$id" screenshot "tab$tab.png"
+done
+xcrun simctl launch --terminate-running-process "$id" com.khushal.outbook -verify -deskPreview
+sleep 5
+xcrun simctl io "$id" screenshot desk.png
+xcrun simctl launch --terminate-running-process "$id" com.khushal.outbook
+sleep 4
+xcrun simctl io "$id" screenshot welcome.png

@@ -320,7 +320,7 @@ struct ImportView: View {
                     study.playerSide = side
                     study.flipped = side == "Black"
                     open(study)
-                }.disabled(!complete || side.isEmpty)
+                }.buttonStyle(.borderedProminent).controlSize(.large).disabled(!complete || side.isEmpty)
             }
         }
     }
@@ -329,6 +329,7 @@ struct ImportView: View {
         Form {
             Section {
                 Button { showingFile = true } label: { Label("Choose a PGN file", systemImage:"doc") }
+                Text("Or paste PGN text below").font(.subheadline).foregroundStyle(.secondary)
                 TextEditor(text:$text)
                     .font(.system(.footnote, design:.monospaced))
                     .autocorrectionDisabled()
@@ -344,7 +345,7 @@ struct ImportView: View {
                         Button("Cancel", action:cancel)
                     }
                 } else {
-                    Button("Check moves and result", action:validate).disabled(text.isEmpty)
+                    Button("Check game", action:validate).buttonStyle(.borderedProminent).controlSize(.large).disabled(text.isEmpty)
                 }
             } header: {
                 Text("Paste or open one completed game")

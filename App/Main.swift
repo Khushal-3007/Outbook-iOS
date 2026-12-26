@@ -9,7 +9,7 @@ struct Home:View{
  @EnvironmentObject var log:TrainingLog
  @AppStorage("welcomeDone") var ready=false
  @AppStorage("minutes") var minutes=15
- @State var tab=0
+ @State var tab=Int(ProcessInfo.processInfo.environment["OUTBOOK_TAB"] ?? "0") ?? 0
  @State var course:String?
  @State var reset=false
  var body:some View{
@@ -19,59 +19,122 @@ struct Home:View{
  NavigationStack{today}.tabItem{Label("Today",systemImage:"sun.max")}.tag(0)
  NavigationStack{LearnView(open:library.open,practice:{course=$0})}.tabItem{Label("Learn",systemImage:"book")}.tag(1)
  NavigationStack{List{
- Button("New study",systemImage:"plus"){library.open("Free study","")}
- NavigationLink("Position editor"){EditorView{library.save(Study(title:"Custom position",root:$0))}}
- Section("Studies"){studies}
+ Section("Start exploring"){
+ Button{library.open("Free study","")}label:{ActionRow("New board","Play both sides from the starting position","plus")}
+ NavigationLink{EditorView{library.save(Study(title:"Custom position",root:$0))}}label:{ActionRow("Set up a position","Place pieces or paste a FEN","slider.horizontal.3")}
+ }
+ NavigationLink("Saved positions & repertoire"){saved}
+
+ Section("Recent studies"){if library.all.isEmpty{Text("Your moves save automatically. Return here to pick up where you left off.").foregroundStyle(.secondary)};studies}
  }.navigationTitle("Lab")}.tabItem{Label("Lab",systemImage:"square.grid.3x3")}.tag(2)
  NavigationStack{List{
- NavigationLink("Opening practice"){TrainingView()}
- NavigationLink("Review queue"){ReviewView()}
- NavigationLink("Import a completed game"){ImportView{library.save($0)}}
- NavigationLink("Results"){MetricsView()}
+ Section("Train"){
+ NavigationLink{TrainingView()}label:{ActionRow("Practice openings","Choose a course and find the next move","scope")}
+ NavigationLink{ReviewView()}label:{ActionRow("Review positions",log.dueCount>0 ? "\(log.dueCount) due today":"See upcoming reviews","calendar")}
+ }
+ Section("Look back"){
+ NavigationLink{ImportView{library.save($0)}}label:{ActionRow("Review a game","Paste or open a completed PGN","square.and.arrow.down")}
+ NavigationLink{MetricsView()}label:{ActionRow("Practice history","See attempts and hints used","chart.bar")}
+ }
  }.navigationTitle("Play")}.tabItem{Label("Play",systemImage:"play.circle")}.tag(3)
  NavigationStack{List{
- ProfileSections()
+ Section("My library"){
  NavigationLink("Bookmarks & repertoire"){saved}
+ }
+ ProfileSections()
+ Section("Data & storage"){
  NavigationLink("Study backup"){ArchiveView()}
  NavigationLink("Offline library"){Text("3,865 Lichess openings · CC0 · 48a8c0e\n8 draft courses · 12 concepts\nStockfish 16 · GPLv3\nDisservin chess-library · MIT").padding()}
- Button("Erase local data",role:.destructive){reset=true}
+ NavigationLink("Manage local data"){Form{Section{Button("Erase all data",role:.destructive){reset=true}}footer:{Text("Erases all studies, notes, practice results, conversations and preferences on this iPhone.")}}.navigationTitle("Local data")}
+ }
  }.navigationTitle("You")}.tabItem{Label("You",systemImage:"person")}.tag(4)
  }
  }else{NavigationStack{WelcomeView{skip in tab=skip ? 1:0;ready=true}}}
- }.fullScreenCover(isPresented:Binding(get:{library.active != nil},set:{if !$0{library.active=nil}})){
+ }.scrollDismissesKeyboard(.interactively).fullScreenCover(isPresented:Binding(get:{library.active != nil},set:{if !$0{library.active=nil}})){
  if let s=library.all.first(where:{$0.id==library.active}){Desk(s:s).alert("Storage",isPresented:failure){Button("OK"){library.error=""}}message:{Text(library.error)}}
- }.sheet(isPresented:Binding(get:{course != nil},set:{if !$0{course=nil}})){NavigationStack{TrainingView(course:course)}}
+ }.sheet(isPresented:Binding(get:{course != nil},set:{if !$0{course=nil}})){NavigationStack{TrainingView(course:course).toolbar{ToolbarItem(placement:.cancellationAction){Button("Done"){course=nil}}}}}
  .confirmationDialog("Erase all studies, profile and progress?",isPresented:$reset){Button("Erase all",role:.destructive){if library.replace([]){log.attempts=[];clearCoachHistory();UserDefaults.standard.removePersistentDomain(forName:Bundle.main.bundleIdentifier!);ready=false}}}
  .alert("Outbook",isPresented:failure){Button("OK"){library.error=""}}message:{Text(library.error)}
- .task{await verify()}
+ .task{await verify()
+ if CommandLine.arguments.contains("-deskPreview"),let first=Course.all.first{
+ library.open(first.title,first.line)
+ if var d=library.all.first,d.canonical.count>3 {d.cursor=d.canonical[3];library.save(d)}
+ }
+ }
  }
  var failure:Binding<Bool>{Binding(get:{!library.error.isEmpty},set:{if !$0{library.error=""}})}
- var studies:some View{ForEach(library.all){s in Button{library.active=s.id}label:{HStack{Diagram(fen:s.node.fen,flipped:s.flipped).frame(width:66);VStack(alignment:.leading){Text(s.title).bold();Text(s.node.ply?.san ?? "Start").font(.caption)}}}}}
- var saved:some View{List{ForEach(library.all){study in
+ var studies:some View{ForEach(library.all){s in Button{library.active=s.id}label:{HStack{Diagram(fen:s.node.fen,flipped:s.flipped).frame(width:66,height:66).accessibilityHidden(true).allowsHitTesting(false);VStack(alignment:.leading){Text(s.title).bold();Text((s.node.ply?.san ?? "Start")+" · "+s.touched.formatted(.relative(presentation:.named))).font(.caption)}}}}}
+ var saved:some View{List{
+ if !library.all.contains(where:{$0.nodes.contains(where:{$0.saved || !$0.side.isEmpty})}){
+ ContentUnavailableView("No saved positions",systemImage:"bookmark",description:Text("Open a board and tap the bookmark to save a position here."))
+ }
+ ForEach(library.all){study in
  ForEach(study.nodes.indices,id:\.self){i in
  let n=study.nodes[i]
  if n.saved || !n.side.isEmpty {Button("\(n.side) \(study.title) · \(n.label) \(n.ply?.san ?? "")"){var d=study;d.jump(i);library.save(d)}}
  }
  }}.navigationTitle("Saved lines")}
  var today:some View{
- ScrollView{
- VStack(alignment:.leading,spacing:20){
- Text("OUTBOOK   /   "+Date.now.formatted(.dateTime.weekday(.wide)).uppercased()).font(.caption.bold()).tracking(2).foregroundStyle(Color.sage)
  let recent=library.all.first
  let first=Course.all.first
- Button{if let recent{library.active=recent.id}else if let first{library.open(first.title,first.line)}}label:{
+ let due=log.dueCount
+ return ScrollView{
+ VStack(alignment:.leading,spacing:22){
+ HStack(alignment:.firstTextBaseline){
+ Text("Today").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+ Spacer()
+ Text(Date.now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+ }
+ VStack(alignment:.leading,spacing:18){
+ ViewThatFits(in:.horizontal){
+ HStack(spacing:14){intro(recent).fixedSize(horizontal:true,vertical:false);Spacer(minLength:0);cover(recent)}
+ VStack(alignment:.leading,spacing:12){intro(recent);cover(recent)}
+ }
+ Button{
+ if let recent{library.active=recent.id}else if let first{library.open(first.title,first.line)}
+ }label:{
+ HStack{Text(recent==nil ? "Start lesson":"Resume study");Spacer();Image(systemName:"arrow.right")}.font(.headline).padding(.horizontal,6).frame(minHeight:28)
+ }.buttonStyle(.borderedProminent).controlSize(.large).tint(Color(red:0.23,green:0.34,blue:0.20)).foregroundStyle(.white)
+ }.padding(18).background(.background,in:RoundedRectangle(cornerRadius:24))
  VStack(alignment:.leading,spacing:12){
- Diagram(fen:recent?.node.fen ?? "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",flipped:recent?.flipped ?? false).allowsHitTesting(false)
- HStack{VStack(alignment:.leading){Text(recent==nil ? "Start a lesson":"Continue studying").font(.subheadline).foregroundStyle(.secondary);Text(recent?.title ?? "Italian Game").font(.system(.title,design:.serif).bold())};Spacer();Image(systemName:"arrow.right.circle.fill").font(.largeTitle).foregroundStyle(Color.sage)}
- }.padding(14).background(.background,in:RoundedRectangle(cornerRadius:24))
- }.buttonStyle(.plain)
- HStack{Text("Today's plan").font(.title2.bold());Spacer();Picker("Duration",selection:$minutes){ForEach([15,30,60],id:\.self){Text("\($0) min").tag($0)}}}
- NavigationLink("Review · \(log.dueCount) due"){ReviewView()}
+ Text("Practice").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+ VStack(spacing:0){
+ if due>0{NavigationLink{ReviewView()}label:{ActionRow("Review \(due) due","Revisit positions from earlier sessions","clock.arrow.circlepath",true)};Divider()}
+ NavigationLink{TrainingView()}label:{ActionRow("Practice an opening","Test your memory on the board","scope",true)}
  Divider()
- NavigationLink("Practice openings · \(minutes) min"){TrainingView()}
- NavigationLink("All studies"){List{studies}.navigationTitle("Studies")}
- }.padding(20)
- }.background(Color.paper).navigationTitle("Today")
+ Button{tab=1}label:{ActionRow("Browse lessons","Openings and chess basics","book",true)}
+ }.padding(.horizontal,16).background(.background,in:RoundedRectangle(cornerRadius:20))
+ }
+ if !library.all.isEmpty{
+ HStack{Text("Recent studies").font(.title2.bold());Spacer();Button("View all"){tab=2}.frame(minHeight:44)}
+ ForEach(library.all.prefix(3)){d in Button{library.active=d.id}label:{ActionRow(d.title,d.touched.formatted(.relative(presentation:.named)),"clock",true)}}
+ }else{
+ Button{tab=2}label:{ActionRow("Explore freely","Try your own moves in the Lab","square.grid.3x3",true)}
+ }
+ }.padding(.horizontal,19).padding(.top,12).padding(.bottom,30)
+ }.background(Color.paper).navigationBarTitleDisplayMode(.inline)
+ }
+ func intro(_ recent:Study?)->some View{
+ VStack(alignment:.leading,spacing:8){
+ Text(recent==nil ? "FIRST LESSON":"CONTINUE").font(.caption.bold()).tracking(1.3).foregroundStyle(Color.sage)
+ Text(recent?.title ?? "Italian Game").font(.system(.title2,design:.serif).bold())
+ Text(recent.map{($0.node.ply?.san ?? "Start")+" · "+($0.node.fen.contains(" w ") ? "White to move":"Black to move")} ?? "Develop your pieces\nand control the center.").font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+ }
+ }
+ func cover(_ recent:Study?)->some View{
+ Diagram(fen:recent?.node.fen ?? "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",flipped:recent?.flipped ?? false).frame(width:124,height:124).accessibilityHidden(true).allowsHitTesting(false)
+ }
+}
+struct ActionRow:View{
+ let title:String,detail:String,icon:String,arrow:Bool
+ init(_ title:String,_ detail:String,_ icon:String,_ arrow:Bool=false){self.title=title;self.detail=detail;self.icon=icon;self.arrow=arrow}
+ var body:some View{
+ HStack(spacing:13){
+ Image(systemName:icon).font(.title3.weight(.medium)).foregroundStyle(Color.sage).frame(width:38,height:38).background(Color.sage.opacity(0.11),in:Circle()).accessibilityHidden(true)
+ VStack(alignment:.leading,spacing:4){Text(title).font(.headline).foregroundStyle(Color.primary);Text(detail).font(.subheadline).foregroundStyle(Color.secondary)}
+ Spacer(minLength:0)
+ if arrow{Image(systemName:"chevron.right").font(.caption.bold()).foregroundStyle(.secondary)}
+ }.multilineTextAlignment(.leading).padding(.vertical,12).contentShape(Rectangle()).accessibilityElement(children:.combine)
  }
 }
 func verify() async{

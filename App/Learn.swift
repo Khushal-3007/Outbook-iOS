@@ -48,13 +48,18 @@ struct LearnView: View {
     let open: (String, String) -> Void
     let practice: (String) -> Void
     @State private var query = ""
+    @State private var basics=false
     var body: some View {
         List {
+            Picker("Study topic",selection:$basics){
+                Text("Openings").tag(false)
+                Text("Chess basics").tag(true)
+            }.pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            if !basics || !query.isEmpty{
             NavigationLink {
                 CatalogList(initial: query, open: open, practice: practice)
             } label: {
-                Label("Explore openings", systemImage: "books.vertical")
-                    .font(.headline).padding(.vertical, 6)
+                ActionRow("Opening explorer",query.isEmpty ? "Search 3,865 lines by name or moves" : "Search the full catalog for “\(query)”","magnifyingglass")
             }
             Section("Opening courses") {
                 if Course.all.isEmpty { Text("Course pack unavailable.") }
@@ -64,19 +69,22 @@ struct LearnView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(c.title).font(.headline)
-                            Text(c.line.split(separator: " ").prefix(6).joined(separator: " ")).font(.subheadline.monospaced()).foregroundStyle(.secondary)
+                            Text(c.overview).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                         }.padding(.vertical, 4)
                     }
                 }
             }
-            Section("Foundations") {
+            }
+            if basics || !query.isEmpty{
+            Section("Chess basics") {
                 ForEach(Principle.all.filter { query.isEmpty || $0.title.localizedStandardContains(query) }, id: \.title) { idea in
                     NavigationLink(idea.title) { PrinciplePage(idea: idea, open: open) }
                 }
             }
-            Section("Offline library") {
+            }
+            Section {
                 Text("Original lessons · Move legality checked. Independent teaching review pending.")
-                Text("Dedicated middlegame, tactics, endgame, practical play and master game collections are unavailable.")
+
             }.font(.footnote).foregroundStyle(.secondary)
         }
         .navigationTitle("Learn")
@@ -111,8 +119,7 @@ private struct CoursePage: View {
             Section {
                 Text(course.overview).font(.body)
                 lessonDiagram(course.line)
-                Button("Study the main line") { open(course.title, course.line) }
-                Button("Practice") { practice(course.title) }
+
             } header: { Text("Walkthrough · about 5 min") }
             Section("Key concept") {
                 let idea = Principle.all[course.concept]
@@ -135,6 +142,12 @@ private struct CoursePage: View {
             Section { NavigationLink("Related openings") { CatalogList(initial: course.title, open: open, practice: practice) } }
         }
         .navigationTitle(course.title).navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge:.bottom){
+            HStack(spacing:12){
+                Button("Practice"){practice(course.title)}.buttonStyle(.bordered)
+                Button{open(course.title,course.line)}label:{Text("Study line").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent)
+            }.controlSize(.large).padding(.horizontal).padding(.vertical,10).background(.regularMaterial)
+        }
     }
 }
 

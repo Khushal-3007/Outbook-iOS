@@ -442,7 +442,7 @@ struct CoachView: View {
                 }
                 Button("Clear this conversation", role: .destructive) { pending = "clear" }
             } label: {
-                Label("Depth \(depth)", systemImage: "slider.horizontal.3")
+                Label(["Quick","Mechanics","Planning","Alternatives","Deep study"][min(4,max(0,depth-1))], systemImage: "slider.horizontal.3")
                     .font(.subheadline.weight(.medium))
                     .frame(minHeight:44)
             }
@@ -517,9 +517,9 @@ struct CoachView: View {
 
     private var evidence: some View {
         VStack(alignment:.leading, spacing:8) {
-            Text(note.isEmpty ? "On-device coach · Board facts" : "On-device coach · Board & lesson")
+            Text(note.isEmpty ? "About this position" : "Why this move?")
                 .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            Text(explain(depth)).textSelection(.enabled)
+            Text(explain(depth)).lineSpacing(3).textSelection(.enabled)
             if depth >= 4 && !lines.isEmpty {
                 ScrollView(.horizontal, showsIndicators:false) {
                     HStack {
@@ -536,9 +536,9 @@ struct CoachView: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 8) {
-            controls
             evidence
             compose
+            controls
             if loaded == context {
                 if !errorText.isEmpty { Text(errorText).font(.footnote).foregroundStyle(.red) }
                 if let latest = turns.last {

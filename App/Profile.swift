@@ -11,14 +11,14 @@ struct WelcomeView: View {
             case 1:
                 Form {
                     PlayerFields()
-                    Button("Continue") { stage = 2 }
+                    Button("Continue") { stage = 2 }.buttonStyle(.borderedProminent).controlSize(.large)
                     Button("Skip setup and explore Learn") { finish(true) }
                 }.navigationTitle("Your game")
             case 2:
                 Form {
                     LearningFields()
                     Section {
-                        Button("Try four positions") { stage = 3 }
+                        Button("Try four positions") { stage = 3 }.buttonStyle(.borderedProminent).controlSize(.large)
                         Button("Skip starting check") { stage = 4 }
                     } footer: {
                         Text("A short check covers development, central tension, king safety and checkmate. You can leave at any point.")
@@ -41,15 +41,15 @@ struct WelcomeView: View {
                         Text("Think beyond the book").font(.headline).foregroundStyle(Color.sage)
                         if let p = Position(fen:startFEN)?.play("e4")?.play("e5")?.play("Nf3") {
                             Diagram(fen:p.fen,flipped:false,last:"g1f3")
-                                .frame(maxWidth:300)
+                                .frame(maxWidth:238).allowsHitTesting(false)
                                 .accessibilityElement(children:.ignore)
                                 .accessibilityLabel("Opening position after e4, e5, knight to f3. Black to move.")
                         }
-                        Text("Learn why a move works, try a different reply, then return to your lesson.").font(.title3)
-                        Button { stage = 1 } label: {
-                            Text("Get started").frame(maxWidth:.infinity)
+                        Text("Follow an opening, try your own reply and jump back to the lesson anytime.").font(.body)
+                        Button { finish(false) } label: {
+                            Text("Start learning").frame(maxWidth:.infinity)
                         }.buttonStyle(.borderedProminent).controlSize(.large)
-                        Button("Skip to Learn") { finish(true) }.frame(minHeight:44)
+                        Button("Personalize my plan") { stage = 1 }.frame(minHeight:44)
                     }.padding(28).multilineTextAlignment(.center)
                 }
                 .background(Color.paper)

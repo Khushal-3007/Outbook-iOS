@@ -37,7 +37,7 @@ struct Diagram:View {
  if selected==name {Rectangle().strokeBorder(.yellow,lineWidth:3)}
  if c != "." {
  if !letters,let sprite=chessSprites[(c.isUppercase ? "light":"dark")+c.lowercased()] {
- Image(uiImage:sprite).renderingMode(.original).resizable().frame(width:side*0.98,height:side*0.98)
+ Image(uiImage:sprite).renderingMode(.original).resizable().frame(width:side*0.91,height:side*0.91)
  } else {Text(c.uppercased()).font(.system(size:side*0.55,weight:.heavy)).foregroundStyle(c.isUppercase ? .white:.black).shadow(radius:1)}
  
  }
@@ -88,11 +88,11 @@ struct InteractiveBoard:View{
  warning=""
  if selected==name{selected=nil;return}
  if position.moves.contains(where:{$0.uci.hasPrefix(name)}){selected=name;return}
- guard let from=selected else{warning="Choose a movable \(position.white ? "white":"black") piece.";return}
+ guard let from=selected else{warning="Start with a movable \(position.white ? "white":"black") piece.";return}
  let m=position.moves.filter{$0.uci.hasPrefix(from+name)}
  if m.count>1{choices=m}
  else if let first=m.first{commit(first.uci)}
- else {warning="\(from) to \(name) is illegal. Check the path and king safety."}
+ else {warning="\(from) to \(name) is unavailable. Choose a highlighted square."}
  }
  var body:some View{
  VStack(spacing:4){
