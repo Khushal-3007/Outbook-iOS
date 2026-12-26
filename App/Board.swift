@@ -106,3 +106,13 @@ struct InteractiveBoard:View{
  }
  }
 }
+private let chessSprites:[String:UIImage] = {
+ var result=[String:UIImage]()
+ for side in ["light","dark"] {
+ for piece in "pnbrqk" {
+ let key=side+String(piece)
+ if let path=Bundle.main.path(forResource:key,ofType:"png"),let image=UIImage(contentsOfFile:path){result[key]=image}
+ }
+ }
+ return result
+}()
