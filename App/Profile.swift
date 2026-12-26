@@ -284,4 +284,6 @@ struct ProfileSections: View {
 }
 
 struct ProfileView: View {
-    var body: some View { List { ProfileSections() }.navigatio
+    var body: some View { List { ProfileSections() }.navigationTitle("You") }
+}
+
