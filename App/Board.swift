@@ -97,7 +97,7 @@ struct Diagram:View {
  },including:tap==nil ? .none:.all)
  }.aspectRatio(1,contentMode:.fit).clipShape(RoundedRectangle(cornerRadius:10))
  .onChange(of:fen){old,new in glidePieces(old,new)}
- .glide(selected).glide(flipped)
+ .glide(selected).glide(flipped).glide(theme)
  }
 }
 struct InteractiveBoard:View{

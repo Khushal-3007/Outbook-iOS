@@ -130,7 +130,7 @@ struct Home:View{
  Button{tab=2}label:{ActionRow("Explore freely","Try your own moves in the Lab","square.grid.3x3",true)}
  }
  }.padding(.horizontal,16).padding(.top,12).padding(.bottom,30)
- }.background(Color.paper).navigationBarTitleDisplayMode(.inline)
+ }.background(Color.paper).navigationBarTitleDisplayMode(.inline).toolbar(.hidden,for:.navigationBar)
  }
  func intro(_ recent:Study?)->some View{
  VStack(alignment:.leading,spacing:8){

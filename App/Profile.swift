@@ -173,8 +173,8 @@ private struct BoardSettings: View {
             Diagram(fen:startFEN,flipped:false,selected:"e2",targets:["e3","e4"])
                 .accessibilityElement(children:.ignore).accessibilityLabel("Board preview, white pawn selected on e2")
             Picker("Board",selection:$theme) {
-                Text("Sage").tag(0)
-                Text("Slate").tag(1)
+                Text("Slate").tag(0)
+                Text("Sage").tag(1)
                 Text("Walnut").tag(2)
             }.pickerStyle(.segmented)
             Toggle("Piece letters",isOn:$letters)
