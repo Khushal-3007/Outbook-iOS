@@ -143,17 +143,19 @@ struct Home:View{
                 }
             }.buttonStyle(.plain).foregroundStyle(plum).tint(plum)
             .padding(.horizontal,26).padding(.vertical,14).frame(minHeight:geo.size.height)
-            .background(LinearGradient(stops:[
+        }.scrollIndicators(.hidden)
+    }
+    .background {
+        GalleryBackground(active:tab == 0 && library.active == nil && course == nil)
+        LinearGradient(stops:[
                 .init(color:paper.opacity(0.78),location:0),
                 .init(color:paper.opacity(0.46),location:0.28),
                 .init(color:.clear,location:0.43),
                 .init(color:.clear,location:0.57),
                 .init(color:paper.opacity(0.85),location:0.78),
                 .init(color:paper.opacity(0.97),location:1)
-            ],startPoint:.top,endPoint:.bottom).ignoresSafeArea())
-        }.scrollIndicators(.hidden)
+            ],startPoint:.top,endPoint:.bottom).ignoresSafeArea()
     }
-    .background(GalleryBackground(active:tab == 0 && library.active == nil && course == nil))
     .toolbar(.hidden,for:.navigationBar,.tabBar)
  }
  func galleryRow(_ title:String,_ value:String) -> some View {
