@@ -83,65 +83,88 @@ struct Home:View{
  if n.saved || !n.side.isEmpty {Button("\(n.side) \(study.title) · \(n.label) \(n.ply?.san ?? "")"){var d=study;d.jump(i);library.save(d)}}
  }
  }}.navigationTitle("Saved lines")}
- var today:some View{
- let recent=library.all.first
- let first=Course.all.first
- let due=log.dueCount
- return ScrollView{
- VStack(alignment:.leading,spacing:16){
- HStack(alignment:.firstTextBaseline){
- Text("Outbook").font(.system(.largeTitle,design:.serif).bold()).accessibilityAddTraits(.isHeader)
- Spacer()
- Text(Date.now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+ var today: some View {
+    let recent = library.all.first
+    let lesson = recent == nil ? Course.all.first : Course.all.first { $0.title == recent?.title }
+    let step = recent.flatMap { $0.canonical.firstIndex(of: $0.cursor) }
+    let plum = Color(red: 0.24, green: 0.065, blue: 0.14)
+    let paper = Color(red: 1, green: 0.96, blue: 0.91)
+    return GeometryReader { geo in
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Outbook").font(.system(.largeTitle, design: .serif).bold())
+                HStack(spacing: 0) {
+                    ForEach(0..<5) { index in
+                        if index != 0 { Spacer(minLength: 2) }
+                        Button { tab = index } label: {
+                            Text(["Today","Learn","Lab","Play","You"][index])
+                                .font(.body.weight(index == 0 ? .semibold : .regular))
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .overlay(alignment: .bottom) { if index == 0 { Rectangle().frame(height: 2) } }
+                        }.accessibilityAddTraits(index == 0 ? .isSelected : [])
+                    }
+                }.padding(.bottom, 12)
+                Text(recent?.title ?? lesson?.title ?? "Openings")
+                    .font(.system(size: 51, weight: .regular, design: .serif))
+                    .tracking(-1).lineLimit(3).minimumScaleFactor(0.65)
+                    .frame(maxWidth: geo.size.width * 0.52, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                if let recent, let step, recent.canonical.count > 1 {
+                    Text("Step \(step) of \(recent.canonical.count - 1)")
+                } else {
+                    Text(recent.map { $0.node.fen.contains(" w ") ? "White to move" : "Black to move" } ?? "First lesson")
+                }
+                Spacer(minLength: 75)
+                Button {
+                    if let recent { library.active = recent.id }
+                    else if let lesson { library.open(lesson.title,lesson.line) }
+                    else { tab = 1 }
+                } label: {
+                    HStack(spacing: 16) {
+                        Text(recent == nil ? "Start lesson" : "Resume")
+                        Image(systemName: "arrow.right")
+                    }.font(.system(.title3,design:.serif)).padding(.horizontal,32)
+                        .frame(minHeight:52).background(plum,in:Capsule()).foregroundStyle(paper)
+                }.frame(maxWidth:.infinity).padding(.bottom,4)
+                Menu {
+                    NavigationLink("Practice an opening") { TrainingView() }
+                    Picker("Daily goal",selection:$minutes) {
+                        ForEach(Array(Set([15,30,60,minutes])).sorted(),id:\.self) { m in Text("\(m) minutes").tag(m) }
+                    }
+                } label: { galleryRow("Daily plan","\(minutes) min") }
+                Divider().overlay(plum.opacity(0.25))
+                NavigationLink { ReviewView() } label: { galleryRow("Reviews","\(log.dueCount) due") }
+                Divider().overlay(plum.opacity(0.25))
+                if let lesson {
+                    let note = step.flatMap { $0 > 0 && $0 <= lesson.notes.count ? lesson.notes[$0-1] : nil } ?? lesson.overview
+                    Text(note).font(.system(.body,design:.serif).italic()).multilineTextAlignment(.center)
+                        .frame(maxWidth:.infinity).padding(.vertical,10)
+                }
+            }.buttonStyle(.plain).foregroundStyle(plum).tint(plum)
+            .padding(.horizontal,26).padding(.vertical,14).frame(minHeight:geo.size.height)
+            .background(LinearGradient(stops:[
+                .init(color:paper.opacity(0.78),location:0),
+                .init(color:paper.opacity(0.46),location:0.28),
+                .init(color:.clear,location:0.43),
+                .init(color:.clear,location:0.57),
+                .init(color:paper.opacity(0.85),location:0.78),
+                .init(color:paper.opacity(0.97),location:1)
+            ],startPoint:.top,endPoint:.bottom).ignoresSafeArea())
+        }.scrollIndicators(.hidden)
+    }
+    .background(GalleryBackground(active:tab == 0 && library.active == nil && course == nil))
+    .toolbar(.hidden,for:.navigationBar,.tabBar)
  }
- VStack(alignment:.leading,spacing:18){
- HStack(alignment:.center,spacing:8){
- intro(recent).frame(maxWidth:.infinity,alignment:.leading)
- cover(recent).shadow(color:.black.opacity(0.24),radius:10,y:6)
+ func galleryRow(_ title:String,_ value:String) -> some View {
+    HStack {
+        Text(title).font(.system(.title3,design:.serif))
+        Spacer()
+        Text(value)
+        Image(systemName:"arrow.up.right")
+    }.frame(minHeight:46).contentShape(Rectangle())
  }
- Button{
- if let recent{library.active=recent.id}else if let first{library.open(first.title,first.line)}
- }label:{
- HStack{Text(recent==nil ? "Start lesson":"Resume study");Spacer();Image(systemName:"arrow.right")}.font(.headline).padding(.horizontal,6).frame(minHeight:28)
- }.buttonStyle(.borderedProminent).controlSize(.large).tint(.white).foregroundStyle(Color.forest)
- }.padding(18).background(LinearGradient(colors:[Color.forest,Color(red:0.08,green:0.13,blue:0.25)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:30))
- VStack(alignment:.leading,spacing:12){
- HStack{
- Text("Your plan").font(.system(.title2,design:.serif).bold()).accessibilityAddTraits(.isHeader)
- Spacer()
- Menu{
- Picker("Daily goal",selection:$minutes){
- ForEach([15,30,60],id:\.self){Text("\($0) minutes").tag($0)}
- if ![15,30,60].contains(minutes){Text("\(minutes) minutes").tag(minutes)}
- }
- }label:{Label("\(minutes) min goal",systemImage:"clock").font(.subheadline.weight(.medium)).frame(minHeight:44)}
- }
- VStack(spacing:0){
- if due>0{NavigationLink{ReviewView()}label:{ActionRow("Review \(due) due","Revisit positions from earlier sessions","clock.arrow.circlepath",true)};Divider()}
- NavigationLink{TrainingView()}label:{ActionRow("Practice an opening","Test your memory on the board","scope",true)}
- Divider()
- Button{tab=1}label:{ActionRow("Browse lessons","Openings and chess basics","book",true)}
- }.padding(.horizontal,16).background(.background,in:RoundedRectangle(cornerRadius:20))
- }
- if library.all.count>1{
- HStack{Text("Other studies").font(.title2.bold());Spacer();Button("View all"){tab=2}.frame(minHeight:44)}
- ForEach(library.all.dropFirst().prefix(3)){d in Button{library.active=d.id}label:{ActionRow(d.title,d.touched.formatted(.relative(presentation:.named)),"clock",true)}}
- }else{
- Button{tab=2}label:{ActionRow("Explore freely","Try your own moves in the Lab","square.grid.3x3",true)}
- }
- }.padding(.horizontal,16).padding(.top,12).padding(.bottom,30)
- }.background(Color.paper).navigationBarTitleDisplayMode(.inline).toolbar(.hidden,for:.navigationBar)
- }
- func intro(_ recent:Study?)->some View{
- VStack(alignment:.leading,spacing:8){
- Text(recent==nil ? "FIRST LESSON":"CONTINUE").font(.caption.bold()).tracking(1.3).foregroundStyle(Color(red:0.80,green:0.87,blue:1))
- Text(recent?.title ?? "Italian Game").font(.system(.title,design:.serif).bold()).foregroundStyle(.white)
- Text(recent.map{($0.node.ply?.san ?? "Start")+" · "+($0.node.fen.contains(" w ") ? "White to move":"Black to move")} ?? "Develop your pieces\nand control the center.").font(.subheadline).foregroundStyle(.white.opacity(0.86)).fixedSize(horizontal:false,vertical:true)
- }
- }
- func cover(_ recent:Study?)->some View{
- Diagram(fen:recent?.node.fen ?? "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",flipped:recent?.flipped ?? false).frame(width:108,height:108).accessibilityHidden(true).allowsHitTesting(false)
- }
+
 }
 struct ActionRow:View{
  let title:String,detail:String,icon:String,arrow:Bool

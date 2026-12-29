@@ -9,7 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash Tools/prepare.sh
-      - run: bash Tools/simulator.sh
+      - run: bash Tools/gallery.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -17,3 +17,5 @@ jobs:
           path: |
             *.log
             *.png
+            TodayPreview.mp4
+
