@@ -498,7 +498,7 @@ struct CoachView: View {
                         .frame(width:44,height:44)
                 }.accessibilityLabel(voice.recording || voice.waiting ? "Stop dictation" : "Dictate on this device")
                 Button(action: submit) {
-                    Image(systemName:"arrow.up.circle.fill").font(.title2).frame(width:44,height:44)
+                    Group { if voice.waiting || loaded != context { ProgressView() } else { Image(systemName:"arrow.up.circle.fill").font(.title) } }.frame(width:44,height:44)
                 }.disabled(voice.recording || voice.waiting || voice.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel("Send question")
             }.buttonStyle(.borderless)
@@ -538,8 +538,8 @@ struct CoachView: View {
             }
             Text(explain(depth)).contentTransition(.opacity).glide(context).glide(depth).lineSpacing(3).textSelection(.enabled)
             if depth >= 4 && !lines.isEmpty {
-                ScrollView(.horizontal, showsIndicators:false) {
-                    HStack {
+                Menu("Preview a line",systemImage:"arrow.triangle.branch") {
+                    Group {
                         ForEach(lines.indices, id:\.self) { i in
                             if let san = lines[i].san.first {
                                 Button("Preview \(san)") { preview(lines[i].uci) }.buttonStyle(.bordered)

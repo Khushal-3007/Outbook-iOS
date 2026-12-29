@@ -200,7 +200,7 @@ struct EditorView: View {
             settings
             notation
         }
-        .glide(tool).scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Position editor").navigationBarTitleDisplayMode(.inline)
+        .glide(tool).folio().navigationTitle("Position editor").navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 6) {
@@ -215,7 +215,7 @@ struct EditorView: View {
                     }.buttonStyle(.borderedProminent).disabled(draft.problem != nil || !input.isEmpty)
                     if !input.isEmpty { Text("Load or clear the pasted FEN first.").font(.caption) }
                 }
-            }.padding(10).frame(maxWidth:.infinity).background(.regularMaterial)
+            }.padding(10).frame(maxWidth:.infinity).background(Color.paper.opacity(0.97))
         }
         .confirmationDialog("Replace this draft?", isPresented: $replacing, titleVisibility: .visible) {
             Button(blank ? "Clear board" : "Reset to start", role: .destructive) {

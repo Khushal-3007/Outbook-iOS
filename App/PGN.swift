@@ -355,7 +355,7 @@ struct ImportView: View {
             if !errorMessage.isEmpty { Text(errorMessage).foregroundStyle(.red) }
             if let parsed { details(parsed) }
         }
-        .scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Import game")
+        .folio().navigationTitle("Import game")
         .scrollDismissesKeyboard(.interactively)
         .onDisappear { cancel() }
         .fileImporter(isPresented:$showingFile,allowedContentTypes:[.data]) { result in

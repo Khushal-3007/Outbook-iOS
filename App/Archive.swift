@@ -29,7 +29,7 @@ struct ArchiveView:View {
  Button("Open backup"){picking=true}
  if !status.isEmpty{Text(status)}
  }
- }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Study backup")
+ }.folio().navigationTitle("Study backup")
  .fileImporter(isPresented:$picking,allowedContentTypes:[.json]){result in
  do{
  let target=try result.get()

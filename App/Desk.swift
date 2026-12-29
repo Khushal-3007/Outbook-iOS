@@ -5,6 +5,7 @@ struct Desk:View{
  let s:Study
  init(s:Study){self.s=s}
  @State private var lines=[Candidate]()
+ @State private var previousMark:Node?
  @State private var token=""
  @State private var preview=[String]()
  @State private var edit=false
@@ -73,7 +74,7 @@ struct Desk:View{
  Text(openingName(s.path.map{s.nodes[$0]})).font(.footnote).foregroundStyle(.secondary)
  }.padding(.horizontal,20).padding(.bottom,22).frame(maxWidth:.infinity,alignment:.leading)
  }.onChange(of:s.cursor){reader.scrollTo("top",anchor:.top)}.onChange(of:s.panel){reader.scrollTo("top",anchor:.top)}
- }.background(Color(uiColor:.secondarySystemGroupedBackground),in:RoundedRectangle(cornerRadius:20)).padding(.horizontal,16).glide(s.panel)
+ }.background(Color.paper.opacity(0.94),in:RoundedRectangle(cornerRadius:20)).overlay(RoundedRectangle(cornerRadius:20).stroke(Color.sage.opacity(0.18))).shadow(color:Color.forest.opacity(0.09),radius:8,y:4).padding(.horizontal,16).glide(s.panel)
  controls(p)
 
  }
@@ -84,10 +85,22 @@ struct Desk:View{
  if !Task.isCancelled{lines=answer;token=key}
  }.onChange(of:id){ob_stop()}.onDisappear{ob_stop()}
  }
- }.scrollDismissesKeyboard(.interactively).background(Color.paper).navigationTitle(s.title).navigationBarTitleDisplayMode(.inline)
+ }.scrollDismissesKeyboard(.interactively).background{Folio()}.navigationTitle(s.title)
+ .overlay(alignment:.bottom){
+ if let old=previousMark {
+ HStack{Text("Position saved"); Spacer();Button("Undo"){
+ change{study in
+ if let i=study.nodes.firstIndex(where:{$0.id==old.id}){
+ study.nodes[i].saved=old.saved;study.nodes[i].note=old.note;study.nodes[i].label=old.label
+ }
+ };previousMark=nil
+ }.fontWeight(.bold)}.padding().background(Color.forest,in:Capsule()).foregroundStyle(.white).tint(.white).padding()
+ .task(id:old.id){try? await Task.sleep(for:.seconds(5));if !Task.isCancelled{previousMark=nil}}
+ }
+ }.glide(previousMark?.id).navigationBarTitleDisplayMode(.inline)
  .toolbar{
  ToolbarItem(placement:.topBarLeading){Button("Done"){lib.active=nil}}
- ToolbarItem{Button("Bookmark",systemImage:s.node.saved ? "bookmark.fill":"bookmark"){command("save")}}
+ ToolbarItem{Button{command("save")}label:{Image(systemName:s.node.saved ? "bookmark.fill":"bookmark").contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce,value:s.node.saved)}.accessibilityLabel("Bookmark")}
  ToolbarItem{Menu{
  Button("Go to start",systemImage:"backward.end.fill"){go(0)}.disabled(s.cursor==0)
  Button("Go to end",systemImage:"forward.end.fill"){var d=s;while let i=d.next{d.jump(i)};lib.save(d)}.disabled(s.next==nil)
@@ -101,7 +114,7 @@ struct Desk:View{
  }
  .alert("Save position",isPresented:$edit){
  TextField("Label",text:$label);TextField("Notes",text:$note)
- Button("Save"){change{$0.nodes[s.cursor].saved=true;$0.nodes[s.cursor].label=label;$0.nodes[s.cursor].note=note}}
+ Button("Save"){previousMark=s.node;change{$0.nodes[s.cursor].saved=true;$0.nodes[s.cursor].label=label;$0.nodes[s.cursor].note=note}}
  Button("Cancel",role:.cancel){}
  }
  .sheet(isPresented:$practice){NavigationStack{TrainingView(course:s.title).toolbar{ToolbarItem(placement:.cancellationAction){Button("Done"){practice=false}}}}}
@@ -120,21 +133,15 @@ struct Desk:View{
  }
  var timeline:some View{
  let path=s.checkpoint==nil && !s.canonical.isEmpty ? s.canonical:s.path
- return ScrollViewReader{reader in
- ScrollView(.horizontal,showsIndicators:false){
- LazyHStack(spacing:4){
- ForEach(path,id:\.self){i in
- Button{go(i)}label:{
- Text(moveLabel(i)).font(.system(.subheadline,design:.rounded).weight(.semibold))
- .foregroundStyle(i==s.cursor ? Color.white:Color.primary)
- .padding(.horizontal,12).frame(height:32)
- .background(i==s.cursor ? Color.forest:Color.clear,in:Capsule())
- .frame(minHeight:44).contentShape(Rectangle())
- }.id(i).accessibilityAddTraits(i==s.cursor ? .isSelected:[])
- }
- }.padding(.horizontal,4)
- }.onAppear{reader.scrollTo(s.cursor,anchor:.center)}.onChange(of:s.cursor){withAnimation(reduceMotion ? nil:.easeInOut(duration:0.23)){reader.scrollTo(s.cursor,anchor:.center)}}
- }.frame(height:54)
+ return Menu {
+ ForEach(path,id:\.self){i in Button(moveLabel(i)){go(i)}}
+ }label:{
+ HStack(spacing:8){
+ Text(moveLabel(s.cursor)).font(.system(.headline,design:.serif)).monospacedDigit().contentTransition(.numericText())
+ Image(systemName:"chevron.down").font(.caption.bold())
+ }.padding(.horizontal,20).frame(minHeight:38).background(Color.forest,in:Capsule()).foregroundStyle(.white)
+ .frame(maxWidth:.infinity,minHeight:48)
+ }.accessibilityLabel("Jump to move, "+moveLabel(s.cursor))
  }
  func controls(_ p:Position)->some View{
  HStack(spacing:10){
@@ -148,17 +155,17 @@ struct Desk:View{
  Menu("Legal moves"){
  ForEach(p.moves,id:\.self){m in Button(m.san){change{_=$0.add(m.uci)}}}
  }.disabled(p.terminal || s.repetitions>=5)
- }label:{Label("Tools",systemImage:"slider.horizontal.3").font(.subheadline.bold()).frame(minWidth:68,minHeight:34)}.buttonStyle(.glass)
+ }label:{Label("Tools",systemImage:"slider.horizontal.3").font(.subheadline.bold()).frame(minWidth:68,minHeight:34)}.buttonStyle(.bordered)
  Spacer()
- Button{change{$0.panel=s.panel==2 ? 0:2}}label:{Image(systemName:s.panel==2 ? "bubble.left":"chart.bar").frame(width:34,height:34)}.buttonStyle(.glass).accessibilityLabel(s.panel==2 ? "Coach":"Analysis")
+ Button{change{$0.panel=s.panel==2 ? 0:2}}label:{Image(systemName:s.panel==2 ? "bubble.left":"chart.bar").frame(width:34,height:34)}.buttonStyle(.bordered).accessibilityLabel(s.panel==2 ? "Coach":"Analysis")
  if let next=s.next{
- Button{command("next")}label:{HStack{Text("Play");Text(s.nodes[next].ply?.san ?? "").fontWeight(.bold);Image(systemName:"chevron.right").font(.caption)}.frame(minWidth:90,minHeight:34)}.buttonStyle(.glassProminent).tint(.forest)
+ Button{command("next")}label:{HStack{Text("Play");Text(s.nodes[next].ply?.san ?? "").fontWeight(.bold);Image(systemName:"chevron.right").font(.caption)}.frame(minWidth:90,minHeight:34)}.buttonStyle(.borderedProminent).tint(.forest)
  }else if s.cursor==s.canonical.last && Course.all.contains(where:{$0.title==s.title}){
- Button("Practice"){practice=true}.buttonStyle(.glassProminent).controlSize(.large).tint(.forest)
+ Button("Practice"){practice=true}.buttonStyle(.borderedProminent).controlSize(.large).tint(.forest)
  }else{
- Button("Save position"){command("save")}.buttonStyle(.glassProminent).controlSize(.large).tint(.forest)
+ Button("Save position"){command("save")}.buttonStyle(.borderedProminent).controlSize(.large).tint(.forest)
  }
- }.padding(.horizontal,16).padding(.vertical,10)
+ }.lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal,16).padding(.vertical,10)
  }
  @ViewBuilder func panel(_ p:Position)->some View{
  switch s.panel{
@@ -166,9 +173,9 @@ struct Desk:View{
  CoachView(position:p,previous:s.node.parent.flatMap{Position(fen:s.nodes[$0].fen)},last:s.node.ply,note:lesson,lines:results,context:s.node.id.uuidString,preview:{preview=$0},command:command)
  case 2:
  Picker("Search",selection:$preset){Text("Quick").tag(0);Text("Balanced").tag(1);Text("Deep").tag(2)}
- if stopped || token != id {Button(stopped ? "Resume analysis":"Stop search"){stopped.toggle()}.buttonStyle(.bordered)}
+ if stopped || token != id {Button{stopped.toggle()}label:{HStack{if !stopped{ProgressView().controlSize(.small)};Text(stopped ? "Resume analysis":"Stop search")}.frame(minHeight:34)}.buttonStyle(.bordered).glide(stopped)}
  Text("Stockfish · Positive scores favor White. Tap a line to preview it.").font(.footnote).foregroundStyle(.secondary)
- if results.isEmpty && !stopped{Text(token==id ? "No verified line":"Analyzing…")}
+ if results.isEmpty && !stopped && token==id{Text("No verified line")}
  ForEach(results.indices,id:\.self){i in
  let c=results[i]
  Button("\(c.score)  ·  Depth \(c.depth)   "+c.san.joined(separator:" ")){preview=c.uci}.multilineTextAlignment(.leading)

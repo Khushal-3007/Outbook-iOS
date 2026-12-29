@@ -270,6 +270,7 @@ struct TrainingView: View {
                     .toolbar { Button("Setup") { self.active = nil } }
             } else {
                 Form {
+                    Section { Frontispiece(title:"Training",caption:"Choose a side and a skill.",shot:1) }
                     Section("Choose your opening") {
                         Picker("Course",selection:$selection) {
                             ForEach(Course.all,id:\.title) { Text($0.title).tag($0.title) }
@@ -304,9 +305,9 @@ struct TrainingView: View {
             if active == nil {
                 Button(action:choose){Text("Start practice").frame(maxWidth:.infinity)}
                     .buttonStyle(.borderedProminent).controlSize(.large).disabled(pool.isEmpty)
-                    .padding(.horizontal).padding(.vertical,8).background(.regularMaterial)
+                    .padding(.horizontal).padding(.vertical,8).background(Color.paper.opacity(0.97))
             }
-        }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle(active == nil ? "Opening practice" : skill).navigationBarTitleDisplayMode(.inline)
+        }.folio().navigationTitle(active == nil ? "Opening practice" : skill).navigationBarTitleDisplayMode(.inline)
     }
     private func description(_ mode: String) -> String {
         switch mode {
@@ -360,7 +361,7 @@ struct ReviewView: View {
                     section("Coming up", Array(queue.dropFirst(log.dueCount)), false)
                 }
             }
-        }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Review").navigationBarTitleDisplayMode(.inline)
+        }.folio().navigationTitle("Review").navigationBarTitleDisplayMode(.inline)
     }
     @ViewBuilder private func section(_ title: String,_ records: [Attempt],_ due: Bool) -> some View {
         if !records.isEmpty {
@@ -438,7 +439,7 @@ struct MetricsView: View {
             if !log.attempts.isEmpty {
                 Button("Clear all practice history",role:.destructive) { confirm = true }
             }
-        }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Practice record")
+        }.folio().navigationTitle("Practice record")
             .confirmationDialog("Delete every attempt and scheduled review?",isPresented:$confirm,titleVisibility:.visible) {
                 Button("Delete all practice history",role:.destructive) { log.attempts = [] }
             }
@@ -456,3 +457,25 @@ private struct RetryRound: View {
     var body: some View { PracticeRound(item:item,next:{ dismiss() },nextTitle:"Done",exposed:true) }
 }
 
+
+struct DrillIndex:View {
+    @State private var query=""
+    var body:some View {
+        Section("Tactics & fundamentals") {
+            Unroll(text:$query,hint:"Search tactics and drills")
+            if !query.isEmpty {
+                let matches=Drill.checks.filter { ($0.course+" "+$0.prompt+" "+$0.feedback).localizedStandardContains(query) }
+                if matches.isEmpty {Text("No drill found. Try mate, capture or castling.").foregroundStyle(.secondary)}
+                ForEach(matches){item in
+                    NavigationLink{ RetryRound(item:item).folio() }label:{
+                        ActionRow(item.course,item.prompt,"scope")
+                    }
+                }
+            } else {
+                NavigationLink("Browse drills"){
+                    List(Drill.checks){item in NavigationLink(item.course){RetryRound(item:item).folio()}}.folio().navigationTitle("Drills")
+                }
+            }
+        }
+    }
+}

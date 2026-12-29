@@ -11,7 +11,7 @@ func pieceName(_ c:Character)->String {
 }
 extension View {
  func glide<V:Equatable>(_ value:V)->some View {modifier(Glide(value:value))}
- func boardFinish()->some View {shadow(color:.black.opacity(0.10),radius:8,y:4)}
+ func boardFinish()->some View {clipShape(RoundedRectangle(cornerRadius:10)).overlay(RoundedRectangle(cornerRadius:10).stroke(Color.sage.opacity(0.26)).allowsHitTesting(false)).shadow(color:Color.forest.opacity(0.18),radius:12,y:6)}
 }
 private struct Glide<V:Equatable>:ViewModifier {
  let value:V

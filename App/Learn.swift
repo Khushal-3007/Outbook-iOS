@@ -51,6 +51,8 @@ struct LearnView: View {
     @State private var basics=false
     var body: some View {
         List {
+            Section { Frontispiece(title:"Openings",caption:"Study a line or explore the ideas behind it.",shot:18) }
+            Section { Unroll(text:$query,hint:"Search openings and concepts") }
             Picker("Study topic",selection:$basics){
                 Text("Openings").tag(false)
                 Text("Chess basics").tag(true)
@@ -84,7 +86,7 @@ struct LearnView: View {
             }
             if basics || !query.isEmpty{
             Section("Chess basics") {
-                ForEach(Principle.all.filter { query.isEmpty || $0.title.localizedStandardContains(query) }, id: \.title) { idea in
+                ForEach(Principle.all.filter { query.isEmpty || $0.title.localizedStandardContains(query) || $0.body.localizedStandardContains(query) }, id: \.title) { idea in
                     NavigationLink(idea.title) { PrinciplePage(idea: idea, open: open) }
                 }
             }
@@ -94,9 +96,8 @@ struct LearnView: View {
 
             }.font(.footnote).foregroundStyle(.secondary)
         }
-        .glide(basics).navigationTitle("Learn")
-        .searchable(text: $query, prompt: "Course or concept")
-        .scrollContentBackground(.hidden).background(Color.paper)
+        .glide(basics)
+        .folio()
     }
 }
 
@@ -113,7 +114,7 @@ private struct PrinciplePage: View {
                     NavigationLink(Principle.all[index].title) { PrinciplePage(idea: Principle.all[index], open: open) }
                 }
             }
-        }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle(idea.title).navigationBarTitleDisplayMode(.inline)
+        }.folio().navigationTitle(idea.title).navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -148,12 +149,12 @@ private struct CoursePage: View {
             Section("Into the middlegame") { Text(course.bridge) }
             Section { NavigationLink("Related openings") { CatalogList(initial: course.title, open: open, practice: practice) } }
         }
-        .scrollContentBackground(.hidden).background(Color.paper).navigationTitle(course.title).navigationBarTitleDisplayMode(.inline)
+        .folio().navigationTitle(course.title).navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge:.bottom){
             HStack(spacing:12){
                 Button("Practice"){practice(course.title)}.buttonStyle(.bordered)
                 Button{open(course.title,course.line)}label:{Text("Study line").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent)
-            }.controlSize(.large).padding(.horizontal).padding(.vertical,10).background(.regularMaterial)
+            }.controlSize(.large).padding(.horizontal).padding(.vertical,10).background(Color.paper.opacity(0.97))
         }
     }
 }
@@ -204,6 +205,7 @@ private struct CatalogList: View {
     var body: some View {
         let results = matches
         List {
+            Section { Unroll(text:$term,hint:"Name, ECO, moves or FEN") }
             Section {
                 Picker("ECO family", selection: $family) {
                     ForEach(["All","A","B","C","D","E"], id: \.self) { Text($0) }
@@ -212,7 +214,14 @@ private struct CatalogList: View {
                     ForEach(["Either","White","Black"], id: \.self) { Text($0) }
                 }
             } footer: { Text("Lichess chess-openings · CC0 · 48a8c0e7\n\(rows.count) offline lines. Search by name, ECO, SAN, UCI or position FEN.") }
-            if !ready { ProgressView() }
+            if !ready {
+                ForEach(0..<5,id:\.self) { _ in
+                    VStack(alignment:.leading,spacing:5) {
+                        Text("Opening name").font(.headline)
+                        Text("A00 · Opening move sequence").font(.subheadline)
+                    }.redacted(reason:.placeholder).accessibilityHidden(true)
+                }
+            }
             else if rows.isEmpty { Text("Opening catalog unavailable.") }
             else if results.isEmpty {
                 ContentUnavailableView.search(text: term)
@@ -233,9 +242,9 @@ private struct CatalogList: View {
                 }
             }
         }
-        .searchable(text: $term, prompt: "Name, ECO, moves or FEN")
+        .glide(ready)
         .onChange(of: term) { limit = 40 }
-        .scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Openings")
+        .folio().navigationTitle("Openings")
         .task {
             guard !ready else { return }
             rows = await Task.detached { BookEntry.read() }.value
@@ -272,6 +281,6 @@ private struct BookPage: View {
             Section("Source") {
                 Text("Lichess chess-openings · CC0 · \(row.id)\nThis entry has no independent teaching review or game statistics.")
             }
-        }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Opening").navigationBarTitleDisplayMode(.inline)
+        }.folio().navigationTitle("Opening").navigationBarTitleDisplayMode(.inline)
     }
 }

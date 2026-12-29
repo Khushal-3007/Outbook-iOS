@@ -1,6 +1,7 @@
 import SwiftUI
 @main struct Outbook:App{
  init() {
+
     let bar = UINavigationBar.appearance()
     let ink = UIColor { traits in
         traits.userInterfaceStyle == .dark ? UIColor(red:1,green:0.92,blue:0.84,alpha:1) : UIColor(red:0.24,green:0.065,blue:0.14,alpha:1)
@@ -24,6 +25,7 @@ struct Home:View{
  @AppStorage("minutes") var minutes=15
  @State var tab=Int(ProcessInfo.processInfo.environment["OUTBOOK_TAB"] ?? "0") ?? 0
  @State var course:String?
+ @AppStorage("appearance") var appearance=0
  @State var reset=false
  var body:some View{
  Group{
@@ -32,45 +34,27 @@ struct Home:View{
  }else if CommandLine.arguments.contains("-editorPreview"){
  NavigationStack{EditorView{_ in }}
  }else if ready || CommandLine.arguments.contains("-verify"){
- TabView(selection:$tab){
- NavigationStack{today}.tabItem{Label("Today",systemImage:"sun.max")}.tag(0)
- NavigationStack{LearnView(open:library.open,practice:{course=$0})}.tabItem{Label("Learn",systemImage:"book")}.tag(1)
- NavigationStack{List{
- Section("Start exploring"){
- Button{library.open("Free study","")}label:{FeatureBanner("New board","Explore both sides","lightr")}
- NavigationLink{EditorView{library.save(Study(title:"Custom position",root:$0))}}label:{ActionRow("Set up a position","Place pieces or paste a FEN","slider.horizontal.3")}
+ NavigationStack{
+ VStack(spacing:0){
+ Contents(tab:$tab)
+ Group {
+ switch tab {
+ case 1: LearnView(open:library.open,practice:{course=$0})
+ case 2: laboratory
+ case 3: play
+ case 4: personal
+ default: today
  }
- NavigationLink("Saved positions & repertoire"){saved}
-
- Section("Recent studies"){if library.all.isEmpty{Text("Your moves save automatically. Return here to pick up where you left off.").foregroundStyle(.secondary)};studies}
- }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Lab")}.tabItem{Label("Lab",systemImage:"square.grid.3x3")}.tag(2)
- NavigationStack{List{
- Section{
- NavigationLink{TrainingView()}label:{FeatureBanner("Opening practice","Find the next move","lightn")}
- }
- Section("Train"){
-
- NavigationLink{ReviewView()}label:{ActionRow("Review positions",log.dueCount>0 ? "\(log.dueCount) due today":"See upcoming reviews","calendar")}
- }
- Section("Look back"){
- NavigationLink{ImportView{library.save($0)}}label:{ActionRow("Review a game","Paste or open a completed PGN","square.and.arrow.down")}
- NavigationLink{MetricsView()}label:{ActionRow("Practice history","See attempts and hints used","chart.bar")}
- }
- }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Play")}.tabItem{Label("Play",systemImage:"play.circle")}.tag(3)
- NavigationStack{List{
- Section("My library"){
- NavigationLink("Bookmarks & repertoire"){saved}
- }
- ProfileSections()
- Section("Data & storage"){
- NavigationLink("Study backup"){ArchiveView()}
- NavigationLink("Offline library"){Text("3,865 Lichess openings · CC0 · 48a8c0e\n8 draft courses · 12 concepts\nStockfish 16 · GPLv3\nDisservin chess-library · MIT").padding()}
- NavigationLink("Manage local data"){Form{Section{Button("Erase all data",role:.destructive){reset=true}}footer:{Text("Erases all studies, notes, practice results, conversations and preferences on this iPhone.")}}.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Local data")}
- }
- }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("You")}.tabItem{Label("You",systemImage:"person")}.tag(4)
+ }.frame(maxWidth:.infinity,maxHeight:.infinity).transition(.opacity)
+ }.background{
+ if tab == 0 {
+ GalleryBackground(active:library.active == nil && course == nil)
+ LinearGradient(colors:[Color.paper.opacity(0.19),.clear],startPoint:.top,endPoint:UnitPoint(x:0.5,y:0.22)).ignoresSafeArea()
+ } else { Folio() }
+ }.toolbar(.hidden,for:.navigationBar)
  }
  }else{NavigationStack{WelcomeView{skip in tab=skip ? 1:0;ready=true}}}
- }.glide(tab).glide(ready).glide(minutes).scrollDismissesKeyboard(.interactively).fullScreenCover(isPresented:Binding(get:{library.active != nil},set:{if !$0{library.active=nil}})){
+ }.preferredColorScheme(appearance == 0 ? nil : (appearance == 1 ? .light : .dark)).glide(tab).glide(ready).glide(minutes).scrollDismissesKeyboard(.interactively).fullScreenCover(isPresented:Binding(get:{library.active != nil},set:{if !$0{library.active=nil}})){
  if let s=library.all.first(where:{$0.id==library.active}){Desk(s:s).alert("Storage",isPresented:failure){Button("OK"){library.error=""}}message:{Text(library.error)}}
  }.sheet(isPresented:Binding(get:{course != nil},set:{if !$0{course=nil}})){NavigationStack{TrainingView(course:course).toolbar{ToolbarItem(placement:.cancellationAction){Button("Done"){course=nil}}}}}
  .confirmationDialog("Erase all studies, profile and progress?",isPresented:$reset){Button("Erase all",role:.destructive){if library.replace([]){log.attempts=[];clearCoachHistory();UserDefaults.standard.removePersistentDomain(forName:Bundle.main.bundleIdentifier!);ready=false}}}
@@ -84,6 +68,50 @@ struct Home:View{
  }
  }
  }
+ var laboratory:some View{List{
+ Section{Frontispiece(title:"Study lab",caption:"Set up a position or explore a new line.",shot:9)}
+
+ Section{
+ Button{library.open("Free study","")}label:{FeatureBanner("New board","Explore both sides","lightr")}
+ NavigationLink{EditorView{library.save(Study(title:"Custom position",root:$0))}}label:{ActionRow("Set up a position","Place pieces or paste a FEN","slider.horizontal.3")}
+ }
+ NavigationLink("Saved positions & repertoire"){saved}
+
+ Section("Recent studies"){if library.all.isEmpty{Text("Your moves save automatically. Return here to pick up where you left off.").foregroundStyle(.secondary)};studies}
+ }.folio()}
+ var play:some View{List{
+ Section{Frontispiece(title:"Practice",caption:"Build recall, one move at a time.",shot:1)}
+
+ Section{
+ NavigationLink{TrainingView()}label:{FeatureBanner("Opening practice","Find the next move","lightn")}
+ }
+ DrillIndex()
+ Section("Train"){
+
+ NavigationLink{ReviewView()}label:{ActionRow("Review positions",log.dueCount>0 ? "\(log.dueCount) due today":"See upcoming reviews","calendar")}
+ }
+ Section("Look back"){
+ NavigationLink{ImportView{library.save($0)}}label:{ActionRow("Review a game","Paste or open a completed PGN","square.and.arrow.down")}
+ NavigationLink{MetricsView()}label:{ActionRow("Practice history","See attempts and hints used","chart.bar")}
+ }
+ }.folio()}
+ var personal:some View{List{
+ Section{Frontispiece(title:"Your space",caption:"Your repertoire and preferences.",shot:18)}
+
+ Section("My library"){
+ NavigationLink("Bookmarks & repertoire"){saved}
+ }
+ Section("Appearance"){
+ Picker("Theme",selection:$appearance){Text("System").tag(0);Text("Light").tag(1);Text("Dark").tag(2)}
+ }
+ ProfileSections().toggleStyle(PressSwitch())
+ Section("About"){RoyalTile()}
+ Section("Data & storage"){
+ NavigationLink("Study backup"){ArchiveView()}
+ NavigationLink("Offline library"){Text("3,865 Lichess openings · CC0 · 48a8c0e\n8 draft courses · 12 concepts\nStockfish 16 · GPLv3\nDisservin chess-library · MIT").padding()}
+ NavigationLink("Manage local data"){Form{Section{Button("Erase all data",role:.destructive){reset=true}}footer:{Text("Erases all studies, notes, practice results, conversations and preferences on this iPhone.")}}.folio().navigationTitle("Local data")}
+ }
+ }.folio()}
  var failure:Binding<Bool>{Binding(get:{!library.error.isEmpty},set:{if !$0{library.error=""}})}
  var studies:some View{ForEach(library.all){s in Button{library.active=s.id}label:{HStack{Diagram(fen:s.node.fen,flipped:s.flipped).frame(width:66,height:66).accessibilityHidden(true).allowsHitTesting(false);VStack(alignment:.leading){Text(s.title).bold();Text((s.node.ply?.san ?? "Start")+" · "+s.touched.formatted(.relative(presentation:.named))).font(.caption)}}}}}
  var saved:some View{List{
@@ -95,7 +123,7 @@ struct Home:View{
  let n=study.nodes[i]
  if n.saved || !n.side.isEmpty {Button("\(n.side) \(study.title) · \(n.label) \(n.ply?.san ?? "")"){var d=study;d.jump(i);library.save(d)}}
  }
- }}.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Saved lines")}
+ }}.folio().navigationTitle("Saved lines")}
  var today: some View {
     let recent = library.all.first
     let lesson = recent == nil ? Course.all.first : Course.all.first { $0.title == recent?.title }
@@ -106,19 +134,6 @@ struct Home:View{
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 6) {
-                Text("Outbook").font(.system(.largeTitle, design: .serif).bold())
-                HStack(spacing: 0) {
-                    ForEach(0..<5) { index in
-                        if index != 0 { Spacer(minLength: 2) }
-                        Button { tab = index } label: {
-                            Text(["Today","Learn","Lab","Play","You"][index])
-                                .font(.body.weight(index == 0 ? .semibold : .regular))
-                                .lineLimit(1).minimumScaleFactor(0.7)
-                                .frame(minWidth: 44, minHeight: 44)
-                                .overlay(alignment: .bottom) { if index == 0 { Rectangle().frame(height: 2) } }
-                        }.accessibilityAddTraits(index == 0 ? .isSelected : [])
-                    }
-                }.padding(.bottom, 12)
                 Text(recent?.title ?? lesson?.title ?? "Openings")
                     .font(.system(size: 48, weight: .regular, design: .serif))
                     .tracking(-1).lineLimit(3).minimumScaleFactor(0.65)
@@ -163,12 +178,6 @@ struct Home:View{
             .padding(.horizontal,24).padding(.top,8).padding(.bottom,12).frame(minHeight:geo.size.height)
         }.scrollIndicators(.hidden)
     }
-    .background {
-        GalleryBackground(active:tab == 0 && library.active == nil && course == nil)
-        LinearGradient(colors:[paper.opacity(0.20),.clear], startPoint:.top,endPoint:UnitPoint(x:0.5,y:0.22))
-            .ignoresSafeArea()
-    }
-    .toolbar(.hidden,for:.navigationBar,.tabBar)
  }
  func galleryRow(_ title:String,_ value:String) -> some View {
     HStack {
@@ -186,7 +195,7 @@ struct ActionRow:View{
  var body:some View{
  HStack(spacing:13){
  Image(systemName:icon).font(.title3.weight(.medium)).foregroundStyle(Color.sage).frame(width:38,height:38).background(Color.sage.opacity(0.11),in:Circle()).accessibilityHidden(true)
- VStack(alignment:.leading,spacing:4){Text(title).font(.system(.headline,design:.serif)).foregroundStyle(Color.primary);Text(detail).font(.subheadline).foregroundStyle(Color.secondary)}
+ VStack(alignment:.leading,spacing:4){Text(title).font(.system(.headline,design:.serif)).foregroundStyle(Color.ink);Text(detail).font(.subheadline).foregroundStyle(Color.secondary)}
  Spacer(minLength:0)
  if arrow{Image(systemName:"chevron.right").font(.caption.bold()).foregroundStyle(.secondary)}
  }.multilineTextAlignment(.leading).padding(.vertical,15).contentShape(Rectangle()).accessibilityElement(children:.combine)
@@ -212,13 +221,14 @@ struct FeatureBanner:View{
  let title:String,detail:String,key:String
  init(_ title:String,_ detail:String,_ key:String){self.title=title;self.detail=detail;self.key=key}
  var body:some View{
- HStack{
- VStack(alignment:.leading,spacing:6){
- Text(title).font(.system(.title2,design:.serif).bold())
- Text(detail).font(.subheadline).opacity(0.86)
- }.foregroundStyle(.white)
- Spacer()
- if let image=chessSprites[key]{Image(uiImage:image).resizable().scaledToFit().frame(width:64,height:64).accessibilityHidden(true)}
- }.padding(16).background(LinearGradient(colors:[Color.forest,Color(red:0.16,green:0.08,blue:0.12)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:18)).padding(.vertical,4)
+ HStack(spacing:14) {
+ Image(systemName:key == "lightr" ? "plus" : key == "lightn" ? "play.fill" : "magnifyingglass")
+ .font(.title3).frame(width:46,height:46).background(Color.forest,in:Circle()).foregroundStyle(.white)
+ VStack(alignment:.leading,spacing:4){
+ Text(title).font(.system(.title3,design:.serif).weight(.semibold)).foregroundStyle(Color.ink)
+ Text(detail).font(.subheadline).foregroundStyle(.secondary)
+ }
+ Spacer(minLength:0)
+ }.padding(.vertical,10).contentShape(Rectangle())
  }
 }
