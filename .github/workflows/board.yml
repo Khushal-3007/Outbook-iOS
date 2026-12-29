@@ -4,10 +4,11 @@ permissions:
   contents: read
 jobs:
   simulator:
-    runs-on: macos-26
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
       - run: bash Tools/prepare.sh
       - run: bash Tools/gallery.sh
       - uses: actions/upload-artifact@v4
@@ -18,4 +19,5 @@ jobs:
             *.log
             *.png
             TodayPreview.mp4
+
 
