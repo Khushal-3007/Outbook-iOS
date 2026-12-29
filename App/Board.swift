@@ -1,9 +1,9 @@
 import SwiftUI
 import AudioToolbox
 extension Color {
- static let forest=Color(red:0.18,green:0.31,blue:0.56)
- static let sage=Color(uiColor:UIColor { $0.userInterfaceStyle == .dark ? UIColor(red:0.64,green:0.79,blue:1,alpha:1) : UIColor(red:0.17,green:0.31,blue:0.58,alpha:1) })
- static let paper=Color(uiColor:UIColor { $0.userInterfaceStyle == .dark ? UIColor(red:0.06,green:0.075,blue:0.11,alpha:1) : UIColor(red:0.946,green:0.955,blue:0.974,alpha:1) })
+ static let forest=Color(red:0.32,green:0.075,blue:0.18)
+ static let sage=Color(uiColor:UIColor { $0.userInterfaceStyle == .dark ? UIColor(red:0.98,green:0.73,blue:0.79,alpha:1) : UIColor(red:0.36,green:0.09,blue:0.21,alpha:1) })
+ static let paper=Color(uiColor:UIColor { $0.userInterfaceStyle == .dark ? UIColor(red:0.105,green:0.074,blue:0.087,alpha:1) : UIColor(red:0.975,green:0.946,blue:0.905,alpha:1) })
 }
 func pieceName(_ c:Character)->String {
  let names=["p":"pawn","b":"bishop","n":"knight","k":"king","q":"queen","r":"rook"]
@@ -56,9 +56,9 @@ struct Diagram:View {
  let name=squareName(i)
  let c=a.count==64 ? a[i]:Character(".")
  let dark=(i/8+i%8)%2==1
- let base=theme==0 ? Color(red:0.48,green:0.58,blue:0.70) : theme==1 ? Color(red:0.39,green:0.56,blue:0.49):Color.brown
+ let base=theme==0 ? Color(red:0.59,green:0.43,blue:0.40) : theme==3 ? Color(red:0.48,green:0.58,blue:0.70) : theme==1 ? Color(red:0.39,green:0.56,blue:0.49):Color.brown
  ZStack{
- dark ? base:Color(red:0.94,green:0.92,blue:0.84)
+ dark ? base:Color(red:0.98,green:0.92,blue:0.81)
  if last.contains(name){ Color.orange.opacity(0.42) }
  if selected==name {Rectangle().strokeBorder(.yellow,lineWidth:3)}
  if c != "." {

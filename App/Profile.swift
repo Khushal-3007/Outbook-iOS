@@ -13,7 +13,7 @@ struct WelcomeView: View {
                     PlayerFields()
                     Button("Continue") { stage = 2 }.buttonStyle(.borderedProminent).controlSize(.large)
                     Button("Skip setup and explore Learn") { finish(true) }
-                }.navigationTitle("Your game")
+                }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Your game")
             case 2:
                 Form {
                     LearningFields()
@@ -23,7 +23,7 @@ struct WelcomeView: View {
                     } footer: {
                         Text("A short check covers development, central tension, king safety and checkmate. You can leave at any point.")
                     }
-                }.navigationTitle("Study preferences")
+                }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Study preferences")
             case 3:
                 DiagnosticView { stage = 4 }
             case 4:
@@ -31,7 +31,7 @@ struct WelcomeView: View {
                     Roadmap()
                     Button("Go to Today") { finish(false) }
                     Button("Explore Learn") { finish(true) }
-                }.navigationTitle("Your first plan")
+                }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Your first plan")
             default:
                 ScrollView {
                     VStack(spacing:18) {
@@ -173,7 +173,8 @@ private struct BoardSettings: View {
             Diagram(fen:startFEN,flipped:false,selected:"e2",targets:["e3","e4"])
                 .accessibilityElement(children:.ignore).accessibilityLabel("Board preview, white pawn selected on e2")
             Picker("Board",selection:$theme) {
-                Text("Slate").tag(0)
+                Text("Gallery").tag(0)
+                Text("Slate").tag(3)
                 Text("Sage").tag(1)
                 Text("Walnut").tag(2)
             }.pickerStyle(.segmented)
@@ -183,7 +184,7 @@ private struct BoardSettings: View {
             Toggle("Move sounds",isOn:$sound)
             Toggle("Haptics",isOn:$haptics)
             Button("Restore board defaults") { reset = true }
-        }.navigationTitle("Board & pieces")
+        }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Board & pieces")
             .confirmationDialog("Restore board defaults?",isPresented:$reset,titleVisibility:.visible) {
                 Button("Restore",role:.destructive) {
                     theme = 0
@@ -241,7 +242,7 @@ private struct VoiceSettings: View {
             }
         }.onAppear { refresh() }
             .onChange(of:phase) { if phase == .active { refresh() } }
-            .navigationTitle("Voice & access")
+            .scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Voice & access")
     }
 }
 
@@ -253,7 +254,7 @@ struct ProfileSections: View {
     var body: some View {
         Section {
             NavigationLink {
-                Form { PlayerFields() }.navigationTitle("Player details")
+                Form { PlayerFields() }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Player details")
             } label: {
                 VStack(alignment:.leading,spacing:6) {
                     Text(name.isEmpty ? "Local profile" : name).font(.title2.weight(.semibold))
@@ -268,10 +269,10 @@ struct ProfileSections: View {
             NavigationLink { ReviewView() } label: {
                 Label("Review queue",systemImage:"calendar").badge(log.dueCount)
             }
-            NavigationLink("Your roadmap") { List { Roadmap() }.navigationTitle("Roadmap") }
+            NavigationLink("Your roadmap") { List { Roadmap() }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Roadmap") }
         }
         Section("Preferences") {
-            NavigationLink("Study & analysis") { Form { LearningFields() }.navigationTitle("Study & analysis") }
+            NavigationLink("Study & analysis") { Form { LearningFields() }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Study & analysis") }
             NavigationLink("Board & pieces") { BoardSettings() }
             NavigationLink("Voice & accessibility") { VoiceSettings() }
         }
@@ -284,6 +285,6 @@ struct ProfileSections: View {
 }
 
 struct ProfileView: View {
-    var body: some View { List { ProfileSections() }.navigationTitle("You") }
+    var body: some View { List { ProfileSections() }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("You") }
 }
 

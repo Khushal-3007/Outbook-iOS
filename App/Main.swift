@@ -1,5 +1,18 @@
 import SwiftUI
 @main struct Outbook:App{
+ init() {
+    let bar = UINavigationBar.appearance()
+    let ink = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(red:1,green:0.92,blue:0.84,alpha:1) : UIColor(red:0.24,green:0.065,blue:0.14,alpha:1)
+    }
+    func heading(_ size: CGFloat) -> [NSAttributedString.Key:Any] {
+        let font = UIFont.systemFont(ofSize:size,weight:.semibold)
+        let descriptor = font.fontDescriptor.withDesign(.serif) ?? font.fontDescriptor
+        return [.font:UIFont(descriptor:descriptor,size:size), .foregroundColor:ink]
+    }
+    bar.largeTitleTextAttributes = heading(34)
+    bar.titleTextAttributes = heading(18)
+ }
  @StateObject var library=Library()
  @StateObject var log=TrainingLog()
  var body:some Scene{WindowGroup{Home().environmentObject(library).environmentObject(log).tint(.sage)}}
@@ -52,7 +65,7 @@ struct Home:View{
  Section("Data & storage"){
  NavigationLink("Study backup"){ArchiveView()}
  NavigationLink("Offline library"){Text("3,865 Lichess openings · CC0 · 48a8c0e\n8 draft courses · 12 concepts\nStockfish 16 · GPLv3\nDisservin chess-library · MIT").padding()}
- NavigationLink("Manage local data"){Form{Section{Button("Erase all data",role:.destructive){reset=true}}footer:{Text("Erases all studies, notes, practice results, conversations and preferences on this iPhone.")}}.navigationTitle("Local data")}
+ NavigationLink("Manage local data"){Form{Section{Button("Erase all data",role:.destructive){reset=true}}footer:{Text("Erases all studies, notes, practice results, conversations and preferences on this iPhone.")}}.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Local data")}
  }
  }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("You")}.tabItem{Label("You",systemImage:"person")}.tag(4)
  }
@@ -82,7 +95,7 @@ struct Home:View{
  let n=study.nodes[i]
  if n.saved || !n.side.isEmpty {Button("\(n.side) \(study.title) · \(n.label) \(n.ply?.san ?? "")"){var d=study;d.jump(i);library.save(d)}}
  }
- }}.navigationTitle("Saved lines")}
+ }}.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Saved lines")}
  var today: some View {
     let recent = library.all.first
     let lesson = recent == nil ? Course.all.first : Course.all.first { $0.title == recent?.title }
@@ -92,6 +105,7 @@ struct Home:View{
     return GeometryReader { geo in
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
                 Text("Outbook").font(.system(.largeTitle, design: .serif).bold())
                 HStack(spacing: 0) {
                     ForEach(0..<5) { index in
@@ -106,16 +120,17 @@ struct Home:View{
                     }
                 }.padding(.bottom, 12)
                 Text(recent?.title ?? lesson?.title ?? "Openings")
-                    .font(.system(size: 51, weight: .regular, design: .serif))
+                    .font(.system(size: 48, weight: .regular, design: .serif))
                     .tracking(-1).lineLimit(3).minimumScaleFactor(0.65)
-                    .frame(maxWidth: geo.size.width * 0.52, alignment: .leading)
+                    .frame(maxWidth: geo.size.width * 0.53, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
                 if let recent, let step, recent.canonical.count > 1 {
                     Text("Step \(step) of \(recent.canonical.count - 1)")
                 } else {
                     Text(recent.map { $0.node.fen.contains(" w ") ? "White to move" : "Black to move" } ?? "First lesson")
                 }
-                Spacer(minLength: 75)
+                }.shadow(color:paper.opacity(0.94),radius:3)
+                Spacer(minLength: 64)
                 Button {
                     if let recent { library.active = recent.id }
                     else if let lesson { library.open(lesson.title,lesson.line) }
@@ -126,7 +141,8 @@ struct Home:View{
                         Image(systemName: "arrow.right")
                     }.font(.system(.title3,design:.serif)).padding(.horizontal,32)
                         .frame(minHeight:52).background(plum,in:Capsule()).foregroundStyle(paper)
-                }.frame(maxWidth:.infinity).padding(.bottom,4)
+                }.frame(maxWidth:.infinity).padding(.bottom,8)
+                VStack(spacing:0) {
                 Menu {
                     NavigationLink("Practice an opening") { TrainingView() }
                     Picker("Daily goal",selection:$minutes) {
@@ -139,22 +155,18 @@ struct Home:View{
                 if let lesson {
                     let note = step.flatMap { $0 > 0 && $0 <= lesson.notes.count ? lesson.notes[$0-1] : nil } ?? lesson.overview
                     Text(note).font(.system(.body,design:.serif).italic()).multilineTextAlignment(.center)
-                        .frame(maxWidth:.infinity).padding(.vertical,10)
+                        .frame(maxWidth:.infinity).padding(.vertical,12)
                 }
+                }.padding(.horizontal,18).padding(.vertical,4)
+                .background(paper.opacity(0.91),in:RoundedRectangle(cornerRadius:20))
             }.buttonStyle(.plain).foregroundStyle(plum).tint(plum)
-            .padding(.horizontal,26).padding(.vertical,14).frame(minHeight:geo.size.height)
+            .padding(.horizontal,24).padding(.top,8).padding(.bottom,12).frame(minHeight:geo.size.height)
         }.scrollIndicators(.hidden)
     }
     .background {
         GalleryBackground(active:tab == 0 && library.active == nil && course == nil)
-        LinearGradient(stops:[
-                .init(color:paper.opacity(0.78),location:0),
-                .init(color:paper.opacity(0.46),location:0.28),
-                .init(color:.clear,location:0.43),
-                .init(color:.clear,location:0.57),
-                .init(color:paper.opacity(0.85),location:0.78),
-                .init(color:paper.opacity(0.97),location:1)
-            ],startPoint:.top,endPoint:.bottom).ignoresSafeArea()
+        LinearGradient(colors:[paper.opacity(0.20),.clear], startPoint:.top,endPoint:UnitPoint(x:0.5,y:0.22))
+            .ignoresSafeArea()
     }
     .toolbar(.hidden,for:.navigationBar,.tabBar)
  }
@@ -164,7 +176,7 @@ struct Home:View{
         Spacer()
         Text(value)
         Image(systemName:"arrow.up.right")
-    }.frame(minHeight:46).contentShape(Rectangle())
+    }.frame(maxWidth:.infinity,minHeight:52).contentShape(Rectangle())
  }
 
 }
@@ -174,7 +186,7 @@ struct ActionRow:View{
  var body:some View{
  HStack(spacing:13){
  Image(systemName:icon).font(.title3.weight(.medium)).foregroundStyle(Color.sage).frame(width:38,height:38).background(Color.sage.opacity(0.11),in:Circle()).accessibilityHidden(true)
- VStack(alignment:.leading,spacing:4){Text(title).font(.headline).foregroundStyle(Color.primary);Text(detail).font(.subheadline).foregroundStyle(Color.secondary)}
+ VStack(alignment:.leading,spacing:4){Text(title).font(.system(.headline,design:.serif)).foregroundStyle(Color.primary);Text(detail).font(.subheadline).foregroundStyle(Color.secondary)}
  Spacer(minLength:0)
  if arrow{Image(systemName:"chevron.right").font(.caption.bold()).foregroundStyle(.secondary)}
  }.multilineTextAlignment(.leading).padding(.vertical,15).contentShape(Rectangle()).accessibilityElement(children:.combine)
@@ -207,6 +219,6 @@ struct FeatureBanner:View{
  }.foregroundStyle(.white)
  Spacer()
  if let image=chessSprites[key]{Image(uiImage:image).resizable().scaledToFit().frame(width:64,height:64).accessibilityHidden(true)}
- }.padding(16).background(Color.forest,in:RoundedRectangle(cornerRadius:20)).padding(.vertical,4)
+ }.padding(16).background(LinearGradient(colors:[Color.forest,Color(red:0.16,green:0.08,blue:0.12)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:18)).padding(.vertical,4)
  }
 }

@@ -113,7 +113,7 @@ private struct PrinciplePage: View {
                     NavigationLink(Principle.all[index].title) { PrinciplePage(idea: Principle.all[index], open: open) }
                 }
             }
-        }.navigationTitle(idea.title).navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle(idea.title).navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -148,7 +148,7 @@ private struct CoursePage: View {
             Section("Into the middlegame") { Text(course.bridge) }
             Section { NavigationLink("Related openings") { CatalogList(initial: course.title, open: open, practice: practice) } }
         }
-        .navigationTitle(course.title).navigationBarTitleDisplayMode(.inline)
+        .scrollContentBackground(.hidden).background(Color.paper).navigationTitle(course.title).navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge:.bottom){
             HStack(spacing:12){
                 Button("Practice"){practice(course.title)}.buttonStyle(.bordered)
@@ -235,7 +235,7 @@ private struct CatalogList: View {
         }
         .searchable(text: $term, prompt: "Name, ECO, moves or FEN")
         .onChange(of: term) { limit = 40 }
-        .navigationTitle("Openings")
+        .scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Openings")
         .task {
             guard !ready else { return }
             rows = await Task.detached { BookEntry.read() }.value
@@ -253,7 +253,7 @@ private struct BookPage: View {
         let related = rows.filter { $0.uci.hasPrefix(row.uci + " ") }
         List {
             Section(row.eco) {
-                Text(row.name).font(.title2.bold())
+                Text(row.name).font(.system(.title2,design:.serif).bold())
                 Diagram(fen: row.position + " 0 1", flipped: false).frame(maxWidth:310).boardFinish().frame(maxWidth:.infinity).padding(.vertical,6)
                 Text(row.san).textSelection(.enabled)
                 Button("Explore on the board") { open(row.name, row.line) }
@@ -272,6 +272,6 @@ private struct BookPage: View {
             Section("Source") {
                 Text("Lichess chess-openings · CC0 · \(row.id)\nThis entry has no independent teaching review or game statistics.")
             }
-        }.navigationTitle("Opening").navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Opening").navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -360,7 +360,7 @@ struct ReviewView: View {
                     section("Coming up", Array(queue.dropFirst(log.dueCount)), false)
                 }
             }
-        }.navigationTitle("Review").navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Review").navigationBarTitleDisplayMode(.inline)
     }
     @ViewBuilder private func section(_ title: String,_ records: [Attempt],_ due: Bool) -> some View {
         if !records.isEmpty {
@@ -438,7 +438,7 @@ struct MetricsView: View {
             if !log.attempts.isEmpty {
                 Button("Clear all practice history",role:.destructive) { confirm = true }
             }
-        }.navigationTitle("Practice record")
+        }.scrollContentBackground(.hidden).background(Color.paper).navigationTitle("Practice record")
             .confirmationDialog("Delete every attempt and scheduled review?",isPresented:$confirm,titleVisibility:.visible) {
                 Button("Delete all practice history",role:.destructive) { log.attempts = [] }
             }
