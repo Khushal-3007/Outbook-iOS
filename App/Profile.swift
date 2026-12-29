@@ -9,16 +9,16 @@ struct WelcomeView: View {
         Group {
             switch stage {
             case 1:
-                Form {
+                Chapter {
                     PlayerFields()
-                    Button("Continue") { stage = 2 }.buttonStyle(.borderedProminent).controlSize(.large)
+                    Button("Continue") { stage = 2 }.buttonStyle(PaperButton()).controlSize(.large)
                     Button("Skip setup and explore Learn") { finish(true) }
                 }.folio().navigationTitle("Your game")
             case 2:
-                Form {
+                Chapter {
                     LearningFields()
                     Section {
-                        Button("Try four positions") { stage = 3 }.buttonStyle(.borderedProminent).controlSize(.large)
+                        Button("Try four positions") { stage = 3 }.buttonStyle(PaperButton()).controlSize(.large)
                         Button("Skip starting check") { stage = 4 }
                     } footer: {
                         Text("A short check covers development, central tension, king safety and checkmate. You can leave at any point.")
@@ -27,32 +27,24 @@ struct WelcomeView: View {
             case 3:
                 DiagnosticView { stage = 4 }
             case 4:
-                List {
+                Chapter {
                     Roadmap()
                     Button("Go to Today") { finish(false) }
                     Button("Explore Learn") { finish(true) }
                 }.folio().navigationTitle("Your first plan")
             default:
-                ScrollView {
-                    VStack(spacing:18) {
-                        Text("Outbook")
-                            .font(.system(.largeTitle,design:.serif,weight:.bold))
-                            .accessibilityAddTraits(.isHeader)
-                        Text("Think beyond the book.").font(.headline).foregroundStyle(Color.sage)
-                        if let p = Position(fen:startFEN)?.play("e4")?.play("e5")?.play("Nf3") {
-                            Diagram(fen:p.fen,flipped:false,last:"g1f3")
-                                .frame(maxWidth:246).shadow(color:.black.opacity(0.14),radius:14,y:8).padding(.vertical,18).allowsHitTesting(false)
-                                .accessibilityElement(children:.ignore)
-                                .accessibilityLabel("Opening position after e4, e5, knight to f3. Black to move.")
+                VStack(alignment:.leading) {
+                    Text("Outbook").font(.system(.largeTitle,design:.serif).bold())
+                        .foregroundStyle(Color(red:0.24,green:0.065,blue:0.14)).padding(.horizontal,24)
+                    Cover(title:"Opening\nstudy",detail:"Learn a line, then try your own moves.") {
+                        Button("Start learning"){finish(false)}
+                    } links:{
+                        Button { stage=1 } label:{
+                            HStack{Text("Personalize my plan");Spacer();Image(systemName:"arrow.up.right")}
+                                .font(.system(.title3,design:.serif)).frame(minHeight:52)
                         }
-                        Text("Follow an opening, try your own reply and jump back to the lesson anytime.").font(.body)
-                        Button { finish(false) } label: {
-                            Text("Start learning").frame(maxWidth:.infinity)
-                        }.buttonStyle(.borderedProminent).controlSize(.large)
-                        Button("Personalize my plan") { stage = 1 }.frame(minHeight:44)
-                    }.padding(28).multilineTextAlignment(.center)
-                }
-                .background(Color.paper)
+                    }
+                }.background{GalleryBackground(active:stage == 0)}
             }
         }
         .glide(stage).scrollDismissesKeyboard(.interactively)
@@ -169,7 +161,7 @@ private struct BoardSettings: View {
     @AppStorage("sound") var sound = false
     @State private var reset = false
     var body: some View {
-        Form {
+        Chapter {
             Diagram(fen:startFEN,flipped:false,selected:"e2",targets:["e3","e4"])
                 .accessibilityElement(children:.ignore).accessibilityLabel("Board preview, white pawn selected on e2")
             Picker("Board",selection:$theme) {
@@ -219,7 +211,7 @@ private struct VoiceSettings: View {
         }
     }
     var body: some View {
-        Form {
+        Chapter {
             Section("Spoken answers") {
                 Picker("Speech rate",selection:$speed) {
                     Text("Slower").tag(0.38)
@@ -254,7 +246,7 @@ struct ProfileSections: View {
     var body: some View {
         Section {
             NavigationLink {
-                Form { PlayerFields() }.folio().navigationTitle("Player details")
+                Chapter { PlayerFields() }.folio().navigationTitle("Player details")
             } label: {
                 VStack(alignment:.leading,spacing:6) {
                     Text(name.isEmpty ? "Local profile" : name).font(.title2.weight(.semibold))
@@ -269,10 +261,10 @@ struct ProfileSections: View {
             NavigationLink { ReviewView() } label: {
                 Label("Review queue",systemImage:"calendar").badge(log.dueCount)
             }
-            NavigationLink("Your roadmap") { List { Roadmap() }.folio().navigationTitle("Roadmap") }
+            NavigationLink("Your roadmap") { Chapter { Roadmap() }.folio().navigationTitle("Roadmap") }
         }
         Section("Preferences") {
-            NavigationLink("Study & analysis") { Form { LearningFields() }.folio().navigationTitle("Study & analysis") }
+            NavigationLink("Study & analysis") { Chapter { LearningFields() }.folio().navigationTitle("Study & analysis") }
             NavigationLink("Board & pieces") { BoardSettings() }
             NavigationLink("Voice & accessibility") { VoiceSettings() }
         }
@@ -285,6 +277,10 @@ struct ProfileSections: View {
 }
 
 struct ProfileView: View {
-    var body: some View { List { ProfileSections() }.folio().navigationTitle("You") }
+    var body: some View { Chapter { ProfileSections() }.folio().navigationTitle("You") }
 }
 
+
+struct RoadmapPage:View {
+    var body:some View { Chapter { Roadmap() }.folio().navigationTitle("My roadmap") }
+}

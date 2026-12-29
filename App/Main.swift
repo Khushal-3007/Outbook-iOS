@@ -26,6 +26,7 @@ struct Home:View{
  @State var tab=Int(ProcessInfo.processInfo.environment["OUTBOOK_TAB"] ?? "0") ?? 0
  @State var course:String?
  @AppStorage("appearance") var appearance=0
+ @AppStorage("playerName") private var playerName=""
  @State var reset=false
  var body:some View{
  Group{
@@ -39,7 +40,7 @@ struct Home:View{
  Contents(tab:$tab)
  Group {
  switch tab {
- case 1: LearnView(open:library.open,practice:{course=$0})
+ case 1: learn
  case 2: laboratory
  case 3: play
  case 4: personal
@@ -47,10 +48,8 @@ struct Home:View{
  }
  }.frame(maxWidth:.infinity,maxHeight:.infinity).transition(.opacity)
  }.background{
- if tab == 0 {
  GalleryBackground(active:library.active == nil && course == nil)
  LinearGradient(colors:[Color.paper.opacity(0.19),.clear],startPoint:.top,endPoint:UnitPoint(x:0.5,y:0.22)).ignoresSafeArea()
- } else { Folio() }
  }.toolbar(.hidden,for:.navigationBar)
  }
  }else{NavigationStack{WelcomeView{skip in tab=skip ? 1:0;ready=true}}}
@@ -68,53 +67,59 @@ struct Home:View{
  }
  }
  }
- var laboratory:some View{List{
- Section{Frontispiece(title:"Study lab",caption:"Set up a position or explore a new line.",shot:9)}
-
- Section{
- Button{library.open("Free study","")}label:{FeatureBanner("New board","Explore both sides","lightr")}
- NavigationLink{EditorView{library.save(Study(title:"Custom position",root:$0))}}label:{ActionRow("Set up a position","Place pieces or paste a FEN","slider.horizontal.3")}
+ var learn:some View{
+ Cover(title:"Opening\nstudy",detail:"\(Course.all.count) courses") {
+ NavigationLink("Browse courses"){LearnView(open:library.open,practice:{course=$0})}
+ } links:{
+ NavigationLink{CatalogList(initial:"",open:library.open,practice:{course=$0})}label:{galleryRow("Find an opening","3,865 lines")}
+ NavigationLink{LearnView(open:library.open,practice:{course=$0},basics:true)}label:{galleryRow("Chess basics","12 ideas")}
+ NavigationLink{saved}label:{galleryRow("Saved lines","")}
  }
- NavigationLink("Saved positions & repertoire"){saved}
-
- Section("Recent studies"){if library.all.isEmpty{Text("Your moves save automatically. Return here to pick up where you left off.").foregroundStyle(.secondary)};studies}
- }.folio()}
- var play:some View{List{
- Section{Frontispiece(title:"Practice",caption:"Build recall, one move at a time.",shot:1)}
-
- Section{
- NavigationLink{TrainingView()}label:{FeatureBanner("Opening practice","Find the next move","lightn")}
  }
- DrillIndex()
- Section("Train"){
-
- NavigationLink{ReviewView()}label:{ActionRow("Review positions",log.dueCount>0 ? "\(log.dueCount) due today":"See upcoming reviews","calendar")}
+ var laboratory:some View{
+ Cover(title:"Study\nlab",detail:library.all.isEmpty ? "Explore both sides" : "\(library.all.count) saved studies") {
+ Button("New board"){library.open("Free study","")}
+ } links:{
+ NavigationLink{EditorView{library.save(Study(title:"Custom position",root:$0))}}label:{galleryRow("Set up a position","FEN")}
+ NavigationLink{ImportView{library.save($0)}}label:{galleryRow("Import a game","PGN")}
+ NavigationLink{Chapter{Section("Recent studies"){if library.all.isEmpty{Text("Open a board and play a move to start a study.")};studies};Section{NavigationLink("Saved positions & repertoire"){saved}}}.folio().navigationTitle("Library")}label:{galleryRow("My library","")}
  }
- Section("Look back"){
- NavigationLink{ImportView{library.save($0)}}label:{ActionRow("Review a game","Paste or open a completed PGN","square.and.arrow.down")}
- NavigationLink{MetricsView()}label:{ActionRow("Practice history","See attempts and hints used","chart.bar")}
  }
- }.folio()}
- var personal:some View{List{
- Section{Frontispiece(title:"Your space",caption:"Your repertoire and preferences.",shot:18)}
-
- Section("My library"){
- NavigationLink("Bookmarks & repertoire"){saved}
+ var play:some View{
+ Cover(title:"Practice",detail:log.dueCount>0 ? "\(log.dueCount) due today" : "Reviews up to date") {
+ NavigationLink("Train an opening"){TrainingView()}
+ } links:{
+ NavigationLink{ReviewView()}label:{galleryRow("Review positions","\(log.dueCount) due")}
+ NavigationLink{Chapter{DrillIndex()}.folio().navigationTitle("Tactics")}label:{galleryRow("Tactics & drills","")}
+ NavigationLink{MetricsView()}label:{galleryRow("Practice history","")}
  }
+ }
+ var personal:some View{
+ Cover(title:playerName.isEmpty ? "Your\nprofile" : playerName,detail:"\(minutes) min daily goal") {
+ NavigationLink("My roadmap"){RoadmapPage()}
+ } links:{
+ NavigationLink{saved}label:{galleryRow("My repertoire","")}
+ NavigationLink{preferences}label:{galleryRow("Profile & settings","")}
+ NavigationLink{storage}label:{galleryRow("Data & backup","")}
+ }
+ }
+ var preferences:some View{Chapter{
  Section("Appearance"){
  Picker("Theme",selection:$appearance){Text("System").tag(0);Text("Light").tag(1);Text("Dark").tag(2)}
  }
  ProfileSections().toggleStyle(PressSwitch())
  Section("About"){RoyalTile()}
+ }.folio().navigationTitle("Profile & settings")}
+ var storage:some View{Chapter{
  Section("Data & storage"){
  NavigationLink("Study backup"){ArchiveView()}
  NavigationLink("Offline library"){Text("3,865 Lichess openings · CC0 · 48a8c0e\n8 draft courses · 12 concepts\nStockfish 16 · GPLv3\nDisservin chess-library · MIT").padding()}
- NavigationLink("Manage local data"){Form{Section{Button("Erase all data",role:.destructive){reset=true}}footer:{Text("Erases all studies, notes, practice results, conversations and preferences on this iPhone.")}}.folio().navigationTitle("Local data")}
+ NavigationLink("Manage local data"){Chapter {Section{Button("Erase all data",role:.destructive){reset=true}}footer:{Text("Erases all studies, notes, practice results, conversations and preferences on this iPhone.")}}.folio().navigationTitle("Local data")}
  }
- }.folio()}
+ }.folio().navigationTitle("Data & backup")}
  var failure:Binding<Bool>{Binding(get:{!library.error.isEmpty},set:{if !$0{library.error=""}})}
  var studies:some View{ForEach(library.all){s in Button{library.active=s.id}label:{HStack{Diagram(fen:s.node.fen,flipped:s.flipped).frame(width:66,height:66).accessibilityHidden(true).allowsHitTesting(false);VStack(alignment:.leading){Text(s.title).bold();Text((s.node.ply?.san ?? "Start")+" · "+s.touched.formatted(.relative(presentation:.named))).font(.caption)}}}}}
- var saved:some View{List{
+ var saved:some View{Chapter {
  if !library.all.contains(where:{$0.nodes.contains(where:{$0.saved || !$0.side.isEmpty})}){
  ContentUnavailableView("No saved positions",systemImage:"bookmark",description:Text("Open a board and tap the bookmark to save a position here."))
  }
@@ -212,23 +217,4 @@ func verify() async{
  let lines=await Searcher.shared.run(root:startFEN,path:["e2e4","e7e5","g1f3"],at:Position(fen:s.node.fen)!,preset:0)
  let report="branch \(valid) coach \(verifyCoach()) pgn \(verifyPGN()) courses \(Course.all.count) diagnostics \(Drill.checks.allSatisfy{$0.position?.play($0.answer) != nil}) bestmove \(lines.first?.san.joined(separator:" ") ?? "missing")"
  try? report.write(to:URL.documentsDirectory.appending(path:"report.log"),atomically:true,encoding:.utf8)
-}
-
-
-
-
-struct FeatureBanner:View{
- let title:String,detail:String,key:String
- init(_ title:String,_ detail:String,_ key:String){self.title=title;self.detail=detail;self.key=key}
- var body:some View{
- HStack(spacing:14) {
- Image(systemName:key == "lightr" ? "plus" : key == "lightn" ? "play.fill" : "magnifyingglass")
- .font(.title3).frame(width:46,height:46).background(Color.forest,in:Circle()).foregroundStyle(.white)
- VStack(alignment:.leading,spacing:4){
- Text(title).font(.system(.title3,design:.serif).weight(.semibold)).foregroundStyle(Color.ink)
- Text(detail).font(.subheadline).foregroundStyle(.secondary)
- }
- Spacer(minLength:0)
- }.padding(.vertical,10).contentShape(Rectangle())
- }
 }

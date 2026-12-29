@@ -162,11 +162,11 @@ private struct PracticeRound: View {
             if let pos = item.position, let key = pos.moves.first(where: { $0.san == item.answer }), let after = pos.play(key.uci) {
                 VStack(alignment:.leading,spacing:10) {
                     HStack {
-                        Text(item.course).font(.headline)
+                        Text(item.course).font(.system(.title,design:.serif))
                         Spacer()
                         Button("Flip",systemImage:"arrow.triangle.2.circlepath") { flipped.toggle() }.labelStyle(.iconOnly).frame(width:44,height:44)
                     }
-                    Text(item.prompt).font(.headline).fixedSize(horizontal:false,vertical:true).padding(.bottom,4)
+                    Text(item.prompt).font(.system(.title3,design:.serif)).fixedSize(horizontal:false,vertical:true).padding(.bottom,4)
                     if let result { feedback(result) }
                     if result != nil || hints == 6 {
                         Diagram(fen:after.fen,flipped:flipped != item.black,last:key.uci)
@@ -200,7 +200,7 @@ private struct PracticeRound: View {
                             Spacer()
                             Button(move.isEmpty ? "Submit" : "Submit \(move)") {
                                 result = log.record(item,move:move,reason:reason,hints:hints,started:start,exposed:exposed)
-                            }.disabled(move.isEmpty || (!choices.isEmpty && reason.isEmpty)).buttonStyle(.borderedProminent)
+                            }.disabled(move.isEmpty || (!choices.isEmpty && reason.isEmpty)).buttonStyle(PaperButton())
                         }.controlSize(.large)
                         Text(move.isEmpty ? "Tap a piece and its destination to select your move." : "Change your move before submitting. Hints count as assisted.").font(.footnote).foregroundStyle(.secondary)
                     }
@@ -235,7 +235,7 @@ private struct PracticeRound: View {
             if record.move != item.answer { Text("Your move was legal. Its playing strength hasn’t been evaluated.") }
             Text(item.feedback)
             Text("Review \(record.due.formatted(date:.abbreviated,time:.shortened))").font(.footnote)
-            Button(nextTitle,action:next).buttonStyle(.borderedProminent).controlSize(.large)
+            Button(nextTitle,action:next).buttonStyle(PaperButton()).controlSize(.large)
         }
     }
 }
@@ -269,8 +269,7 @@ struct TrainingView: View {
                 PracticeRound(item:active,next:choose,nextTitle:pool.count > 1 ? "Next position" : "Try again").id(shown)
                     .toolbar { Button("Setup") { self.active = nil } }
             } else {
-                Form {
-                    Section { Frontispiece(title:"Training",caption:"Choose a side and a skill.",shot:1) }
+                Chapter {
                     Section("Choose your opening") {
                         Picker("Course",selection:$selection) {
                             ForEach(Course.all,id:\.title) { Text($0.title).tag($0.title) }
@@ -304,7 +303,7 @@ struct TrainingView: View {
         }.glide(skill).glide(side).glide(shown).safeAreaInset(edge:.bottom){
             if active == nil {
                 Button(action:choose){Text("Start practice").frame(maxWidth:.infinity)}
-                    .buttonStyle(.borderedProminent).controlSize(.large).disabled(pool.isEmpty)
+                    .buttonStyle(PaperButton()).controlSize(.large).disabled(pool.isEmpty)
                     .padding(.horizontal).padding(.vertical,8).background(Color.paper.opacity(0.97))
             }
         }.folio().navigationTitle(active == nil ? "Opening practice" : skill).navigationBarTitleDisplayMode(.inline)
@@ -348,7 +347,7 @@ struct ReviewView: View {
                 PracticeRound(item: current,next:{ self.current = nil },nextTitle:"Back to reviews")
                     .toolbar { Button("Queue") { self.current = nil } }
             } else {
-                List {
+                Chapter {
                     if let error = log.error { Text(error).foregroundStyle(.red) }
                     if log.dueCount == 0 {
                         Section {
@@ -393,7 +392,7 @@ struct MetricsView: View {
     @State private var confirm = false
     private var records: [Attempt] { log.attempts.filter { filter == "All" || $0.item.skill == filter } }
     var body: some View {
-        List {
+        Chapter {
             if let error = log.error { Text(error).foregroundStyle(.red) }
             Picker("Skill",selection:$filter) {
                 ForEach(["All","Diagnostic","Recall","Reason","Adapt","Transfer"],id:\.self) { Text($0).tag($0) }
@@ -463,17 +462,11 @@ struct DrillIndex:View {
     var body:some View {
         Section("Tactics & fundamentals") {
             Unroll(text:$query,hint:"Search tactics and drills")
-            if !query.isEmpty {
-                let matches=Drill.checks.filter { ($0.course+" "+$0.prompt+" "+$0.feedback).localizedStandardContains(query) }
-                if matches.isEmpty {Text("No drill found. Try mate, capture or castling.").foregroundStyle(.secondary)}
-                ForEach(matches){item in
-                    NavigationLink{ RetryRound(item:item).folio() }label:{
-                        ActionRow(item.course,item.prompt,"scope")
-                    }
-                }
-            } else {
-                NavigationLink("Browse drills"){
-                    List(Drill.checks){item in NavigationLink(item.course){RetryRound(item:item).folio()}}.folio().navigationTitle("Drills")
+            let matches=Drill.checks.filter { query.isEmpty || ($0.course+" "+$0.prompt+" "+$0.feedback).localizedStandardContains(query) }
+            if matches.isEmpty {Text("No drill found. Try mate, capture or castling.").foregroundStyle(.secondary)}
+            ForEach(matches){item in
+                NavigationLink{ RetryRound(item:item).folio() }label:{
+                    ActionRow(item.course,item.prompt,"scope",true)
                 }
             }
         }

@@ -5,7 +5,7 @@ struct Folio: View {
     var body: some View {
         ZStack {
             Color.paper
-            Image("Print9").resizable().scaledToFill().containerRelativeFrame([.horizontal,.vertical]).clipped().opacity(scheme == .dark ? 0.07 : 0.19)
+            Image("Print9.jpg").resizable().scaledToFill().containerRelativeFrame([.horizontal,.vertical]).clipped().opacity(scheme == .dark ? 0.06 : 0.24)
             LinearGradient(colors:[.clear,Color.paper.opacity(0.96)],startPoint:.top,endPoint:.bottom)
         }.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
     }
@@ -38,39 +38,11 @@ struct Contents: View {
                 }
             }.overlay(alignment:.bottom){Divider()}
         }.buttonStyle(.plain).padding(.horizontal,24).padding(.top,8)
-        .foregroundStyle(tab == 0 ? Color(red:0.24,green:0.065,blue:0.14) : Color.ink)
+        .foregroundStyle(Color(red:0.24,green:0.065,blue:0.14))
     }
 }
 extension Color {
     static let ink = Color(uiColor:UIColor { $0.userInterfaceStyle == .dark ? UIColor(red:1,green:0.92,blue:0.84,alpha:1) : UIColor(red:0.24,green:0.065,blue:0.14,alpha:1) })
-}
-struct Frontispiece:View {
-    let title:String, caption:String, shot:Int
-    @Environment(\.accessibilityReduceMotion) var reduced
-    var body:some View {
-        let reduce = reduced
-        VStack(alignment:.leading,spacing:12) {
-            Text(title).font(.system(size:37,weight:.regular,design:.serif)).tracking(-0.8)
-                .minimumScaleFactor(0.72).lineLimit(3).accessibilityAddTraits(.isHeader)
-            Text(caption).font(.subheadline.weight(.medium)).lineSpacing(2)
-        }.frame(maxWidth:.infinity,alignment:.leading).padding(.leading,18)
-        .padding(.trailing,12).containerRelativeFrame(.horizontal){w,_ in w * 0.47}
-        .frame(maxWidth:.infinity,minHeight:192,alignment:.leading)
-        .foregroundStyle(Color(red:0.24,green:0.065,blue:0.14))
-        .background {
-            GeometryReader { geo in
-                Image("Print\(shot)").resizable().scaledToFill().offset(y:shot == 18 ? geo.size.width * 0.085 : 0)
-                    .frame(width:geo.size.width,height:geo.size.height).clipped()
-                    .overlay(LinearGradient(colors:[Color(red:1,green:0.94,blue:0.86),Color(red:1,green:0.94,blue:0.86).opacity(0.86),.clear],startPoint:.leading,endPoint:UnitPoint(x:0.63,y:0.5)))
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius:22))
-        .overlay(RoundedRectangle(cornerRadius:22).stroke(Color.forest.opacity(0.13)))
-        .visualEffect { effect, proxy in
-            effect.scaleEffect(reduce ? 1 : 1 + min(0.055,max(0,proxy.frame(in:.scrollView).minY - 36)/1600),anchor:.bottom)
-        }
-        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
-    }
 }
 struct Unroll:View {
     @Binding var text:String

@@ -14,7 +14,7 @@ struct ArchiveView:View {
  @State private var pending:[Study]?
  @State private var status=""
  var body:some View {
- Form{
+ Chapter {
  Section("Study backup"){
  Text("Includes boards, moves, notes and repertoire. Practice results, conversations and preferences stay on this device.")
  Button("Prepare backup"){

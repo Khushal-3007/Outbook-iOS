@@ -195,7 +195,7 @@ struct EditorView: View {
     }
 
     var body: some View {
-        Form {
+        Chapter {
             Section { board.listRowInsets(EdgeInsets(top:0,leading:0,bottom:0,trailing:0)).listRowBackground(Color.clear) }
             settings
             notation
@@ -212,7 +212,7 @@ struct EditorView: View {
                 } else {
                     Button("Open new study") {
                         if draft.problem == nil { open(draft.fen) }
-                    }.buttonStyle(.borderedProminent).disabled(draft.problem != nil || !input.isEmpty)
+                    }.buttonStyle(PaperButton()).disabled(draft.problem != nil || !input.isEmpty)
                     if !input.isEmpty { Text("Load or clear the pasted FEN first.").font(.caption) }
                 }
             }.padding(10).frame(maxWidth:.infinity).background(Color.paper.opacity(0.97))

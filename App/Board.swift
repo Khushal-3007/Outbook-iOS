@@ -56,7 +56,7 @@ struct Diagram:View {
  let name=squareName(i)
  let c=a.count==64 ? a[i]:Character(".")
  let dark=(i/8+i%8)%2==1
- let base=theme==0 ? Color(red:0.59,green:0.43,blue:0.40) : theme==3 ? Color(red:0.48,green:0.58,blue:0.70) : theme==1 ? Color(red:0.39,green:0.56,blue:0.49):Color.brown
+ let base=theme==0 ? Color(red:0.55,green:0.34,blue:0.36) : theme==3 ? Color(red:0.48,green:0.58,blue:0.70) : theme==1 ? Color(red:0.39,green:0.56,blue:0.49):Color.brown
  ZStack{
  dark ? base:Color(red:0.98,green:0.92,blue:0.81)
  if last.contains(name){ Color.orange.opacity(0.42) }

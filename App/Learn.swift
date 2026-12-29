@@ -48,21 +48,11 @@ struct LearnView: View {
     let open: (String, String) -> Void
     let practice: (String) -> Void
     @State private var query = ""
-    @State private var basics=false
+    var basics=false
     var body: some View {
-        List {
-            Section { Frontispiece(title:"Openings",caption:"Study a line or explore the ideas behind it.",shot:18) }
-            Section { Unroll(text:$query,hint:"Search openings and concepts") }
-            Picker("Study topic",selection:$basics){
-                Text("Openings").tag(false)
-                Text("Chess basics").tag(true)
-            }.pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-            if !basics || !query.isEmpty{
-            NavigationLink {
-                CatalogList(initial: query, open: open, practice: practice)
-            } label: {
-                FeatureBanner("Opening explorer","Search 3,865 lines","lightb")
-            }
+        Chapter {
+            Section { Unroll(text:$query,hint:basics ? "Search concepts" : "Search courses") }
+            if !basics {
             Section("Opening courses") {
                 if Course.all.isEmpty { Text("Course pack unavailable.") }
                 ForEach(Course.all.filter { query.isEmpty || $0.title.localizedStandardContains(query) || $0.line.localizedStandardContains(query) }, id: \.title) { c in
@@ -70,24 +60,18 @@ struct LearnView: View {
                         CoursePage(course: c, open: open, practice: practice)
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing:12){
-                                if let pos=c.line.split(separator:" ").prefix(6).reduce(Position(fen:startFEN),{ $0?.play(String($1)) }){
-                                    Diagram(fen:pos.fen,flipped:false).frame(width:72,height:72).allowsHitTesting(false).accessibilityHidden(true)
-                                }
-                                VStack(alignment:.leading,spacing:5){
-                            Text(c.title).font(.system(.headline,design:.serif).bold())
+                            Text(c.title).font(.system(.title2,design:.serif))
+                            Text(c.line).font(.subheadline.monospacedDigit()).lineLimit(1).foregroundStyle(Color.sage)
                             Text(c.overview).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                            }
-                            }
                         }.padding(.vertical, 4)
                     }
                 }
             }
             }
-            if basics || !query.isEmpty{
+            if basics{
             Section("Chess basics") {
                 ForEach(Principle.all.filter { query.isEmpty || $0.title.localizedStandardContains(query) || $0.body.localizedStandardContains(query) }, id: \.title) { idea in
-                    NavigationLink(idea.title) { PrinciplePage(idea: idea, open: open) }
+                    NavigationLink { PrinciplePage(idea:idea,open:open) } label:{HStack{Text(idea.title);Spacer();Image(systemName:"arrow.up.right")}}
                 }
             }
             }
@@ -96,7 +80,7 @@ struct LearnView: View {
 
             }.font(.footnote).foregroundStyle(.secondary)
         }
-        .glide(basics)
+        .navigationTitle(basics ? "Chess basics" : "Opening courses")
         .folio()
     }
 }
@@ -105,7 +89,7 @@ private struct PrinciplePage: View {
     let idea: Principle
     let open: (String, String) -> Void
     var body: some View {
-        List {
+        Chapter {
             lessonDiagram(idea.line)
             Text(idea.body)
             Button("Try on the board") { open(idea.title, idea.line) }
@@ -123,15 +107,15 @@ private struct CoursePage: View {
     let open: (String, String) -> Void
     let practice: (String) -> Void
     var body: some View {
-        List {
+        Chapter {
             Section {
-                Text(course.overview).font(.body)
+                Text(course.overview).font(.system(.title3,design:.serif)).lineSpacing(3)
                 lessonDiagram(course.line)
 
             } header: { Text("Walkthrough · about 5 min") }
             Section("Key concept") {
                 let idea = Principle.all[course.concept]
-                NavigationLink(idea.title) { PrinciplePage(idea: idea, open: open) }
+                NavigationLink { PrinciplePage(idea:idea,open:open) } label:{HStack{Text(idea.title);Spacer();Image(systemName:"arrow.up.right")}}
             }
             Section("Other lines") {
                 ForEach(course.alternatives.indices, id: \.self) { i in
@@ -153,7 +137,7 @@ private struct CoursePage: View {
         .safeAreaInset(edge:.bottom){
             HStack(spacing:12){
                 Button("Practice"){practice(course.title)}.buttonStyle(.bordered)
-                Button{open(course.title,course.line)}label:{Text("Study line").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent)
+                Button{open(course.title,course.line)}label:{Text("Study line").frame(maxWidth:.infinity)}.buttonStyle(PaperButton())
             }.controlSize(.large).padding(.horizontal).padding(.vertical,10).background(Color.paper.opacity(0.97))
         }
     }
@@ -178,7 +162,7 @@ private struct BookEntry: Identifiable, Sendable {
     }
 }
 
-private struct CatalogList: View {
+struct CatalogList: View {
     let open: (String, String) -> Void
     let practice: (String) -> Void
     @State private var term: String
@@ -192,7 +176,7 @@ private struct CatalogList: View {
         self.open = open
         self.practice = practice
     }
-    var matches: [BookEntry] {
+    private var matches: [BookEntry] {
         let q = term.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "’", with: "'")
         let alias = ["spanish":"Ruy Lopez", "giuoco":"Giuoco", "qgd":"Queen's Gambit Declined", "qga":"Queen's Gambit Accepted", "kings indian":"King's Indian", "najdorf":"Najdorf"][q.lowercased()] ?? q
         let key = q.contains("/") ? keyOf(q) : ""
@@ -204,7 +188,7 @@ private struct CatalogList: View {
     }
     var body: some View {
         let results = matches
-        List {
+        Chapter {
             Section { Unroll(text:$term,hint:"Name, ECO, moves or FEN") }
             Section {
                 Picker("ECO family", selection: $family) {
@@ -260,7 +244,7 @@ private struct BookPage: View {
     let practice: (String) -> Void
     var body: some View {
         let related = rows.filter { $0.uci.hasPrefix(row.uci + " ") }
-        List {
+        Chapter {
             Section(row.eco) {
                 Text(row.name).font(.system(.title2,design:.serif).bold())
                 Diagram(fen: row.position + " 0 1", flipped: false).frame(maxWidth:310).boardFinish().frame(maxWidth:.infinity).padding(.vertical,6)
