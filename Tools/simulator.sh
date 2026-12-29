@@ -1,11 +1,11 @@
-set -eo pipefail
+set -exo pipefail
 id=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; print(next(d["udid"] for k,a in json.load(sys.stdin)["devices"].items() if "iOS-26" in k for d in a if "iPhone" in d["name"]))')
-xcrun simctl boot "$id" || true
-xcodebuild -quiet -scheme Outbook -configuration Release -destination "id=$id" -derivedDataPath DD CODE_SIGNING_ALLOWED=NO build 2>&1 | tee sim.log
+
+xcodebuild -jobs 3 -quiet -scheme Outbook -configuration Release -destination "id=$id" -derivedDataPath DD CODE_SIGNING_ALLOWED=NO build 2>&1 | tee sim.log
 xcrun simctl bootstatus "$id" -b
 xcrun simctl install "$id" DD/Build/Products/Release-iphonesimulator/Outbook.app
 xcrun simctl launch "$id" com.khushal.outbook -verify
-sleep 9
+sleep 12
 xcrun simctl io "$id" screenshot preview.png
 dir=$(xcrun simctl get_app_container "$id" com.khushal.outbook data)
 cp "$dir/Documents/report.log" .
@@ -36,3 +36,5 @@ xcrun simctl launch --terminate-running-process "$id" com.khushal.outbook -verif
 sleep 9
 xcrun simctl io "$id" screenshot variation.png
 
+
+for f in *.png; do sips -Z 760 "$f" --out "small-$f" >/dev/null; done
