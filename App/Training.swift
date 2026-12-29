@@ -247,7 +247,8 @@ struct TrainingView: View {
     @State private var side = "Either"
     @State private var active: Drill?
     @State private var shown = UUID()
-    init(course: String? = nil) {
+    init(course: String? = nil, initialSkill:String = "Recall") {
+        _skill = State(initialValue:initialSkill)
         _selection = State(initialValue:Course.all.first(where: { $0.title == course })?.title ?? Course.all.first?.title ?? "")
     }
 

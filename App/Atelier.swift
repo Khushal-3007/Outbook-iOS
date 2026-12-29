@@ -38,7 +38,7 @@ struct Contents: View {
                 }
             }.overlay(alignment:.bottom){Divider()}
         }.buttonStyle(.plain).padding(.horizontal,24).padding(.top,8)
-        .foregroundStyle(Color(red:0.24,green:0.065,blue:0.14))
+        .foregroundStyle(tab == 0 ? Color(red:0.24,green:0.065,blue:0.14) : Color.ink)
     }
 }
 extension Color {

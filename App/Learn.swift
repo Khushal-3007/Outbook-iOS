@@ -102,7 +102,7 @@ private struct PrinciplePage: View {
     }
 }
 
-private struct CoursePage: View {
+struct CoursePage: View {
     let course: Course
     let open: (String, String) -> Void
     let practice: (String) -> Void

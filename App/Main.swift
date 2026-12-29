@@ -26,7 +26,7 @@ struct Home:View{
  @State var tab=Int(ProcessInfo.processInfo.environment["OUTBOOK_TAB"] ?? "0") ?? 0
  @State var course:String?
  @AppStorage("appearance") var appearance=0
- @AppStorage("playerName") private var playerName=""
+ @AppStorage("playerName") var playerName=""
  @State var reset=false
  var body:some View{
  Group{
@@ -48,8 +48,10 @@ struct Home:View{
  }
  }.frame(maxWidth:.infinity,maxHeight:.infinity).transition(.opacity)
  }.background{
+ if tab == 0 {
  GalleryBackground(active:library.active == nil && course == nil)
  LinearGradient(colors:[Color.paper.opacity(0.19),.clear],startPoint:.top,endPoint:UnitPoint(x:0.5,y:0.22)).ignoresSafeArea()
+ } else { Folio() }
  }.toolbar(.hidden,for:.navigationBar)
  }
  }else{NavigationStack{WelcomeView{skip in tab=skip ? 1:0;ready=true}}}
@@ -65,42 +67,6 @@ struct Home:View{
  if CommandLine.arguments.contains("-variation"){_ = d.add("d6")}
  library.save(d)}
  }
- }
- }
- var learn:some View{
- Cover(title:"Opening\nstudy",detail:"\(Course.all.count) courses") {
- NavigationLink("Browse courses"){LearnView(open:library.open,practice:{course=$0})}
- } links:{
- NavigationLink{CatalogList(initial:"",open:library.open,practice:{course=$0})}label:{galleryRow("Find an opening","3,865 lines")}
- NavigationLink{LearnView(open:library.open,practice:{course=$0},basics:true)}label:{galleryRow("Chess basics","12 ideas")}
- NavigationLink{saved}label:{galleryRow("Saved lines","")}
- }
- }
- var laboratory:some View{
- Cover(title:"Study\nlab",detail:library.all.isEmpty ? "Explore both sides" : "\(library.all.count) saved studies") {
- Button("New board"){library.open("Free study","")}
- } links:{
- NavigationLink{EditorView{library.save(Study(title:"Custom position",root:$0))}}label:{galleryRow("Set up a position","FEN")}
- NavigationLink{ImportView{library.save($0)}}label:{galleryRow("Import a game","PGN")}
- NavigationLink{Chapter{Section("Recent studies"){if library.all.isEmpty{Text("Open a board and play a move to start a study.")};studies};Section{NavigationLink("Saved positions & repertoire"){saved}}}.folio().navigationTitle("Library")}label:{galleryRow("My library","")}
- }
- }
- var play:some View{
- Cover(title:"Practice",detail:log.dueCount>0 ? "\(log.dueCount) due today" : "Reviews up to date") {
- NavigationLink("Train an opening"){TrainingView()}
- } links:{
- NavigationLink{ReviewView()}label:{galleryRow("Review positions","\(log.dueCount) due")}
- NavigationLink{Chapter{DrillIndex()}.folio().navigationTitle("Tactics")}label:{galleryRow("Tactics & drills","")}
- NavigationLink{MetricsView()}label:{galleryRow("Practice history","")}
- }
- }
- var personal:some View{
- Cover(title:playerName.isEmpty ? "Your\nprofile" : playerName,detail:"\(minutes) min daily goal") {
- NavigationLink("My roadmap"){RoadmapPage()}
- } links:{
- NavigationLink{saved}label:{galleryRow("My repertoire","")}
- NavigationLink{preferences}label:{galleryRow("Profile & settings","")}
- NavigationLink{storage}label:{galleryRow("Data & backup","")}
  }
  }
  var preferences:some View{Chapter{
