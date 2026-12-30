@@ -5,7 +5,7 @@ on:
       intel:
         type: boolean
         default: false
-        description: Package only on Intel when ARM hosts are busy
+        description: Package on Intel when ARM hosts are busy
 permissions:
   contents: read
 jobs:
@@ -32,13 +32,13 @@ jobs:
           cp -R DD/Build/Products/Release-iphoneos/Outbook.app Payload/
           file Payload/Outbook.app/Outbook
           test -s Payload/Outbook.app/engine.nnue
+          test "$(plutil -extract UIUserInterfaceStyle raw Payload/Outbook.app/Info.plist)" = Light
           ditto -c -k --keepParent Payload Outbook.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: Outbook
           path: Outbook.ipa
   screenshots:
-    if: ${{ !inputs.intel }}
     runs-on: macos-26
     timeout-minutes: 14
     steps:

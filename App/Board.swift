@@ -1,9 +1,11 @@
 import SwiftUI
 import AudioToolbox
 extension Color {
- static let forest=Color(red:0.32,green:0.075,blue:0.18)
- static let sage=Color(uiColor:UIColor { $0.userInterfaceStyle == .dark ? UIColor(red:0.98,green:0.73,blue:0.79,alpha:1) : UIColor(red:0.36,green:0.09,blue:0.21,alpha:1) })
- static let paper=Color(uiColor:UIColor { $0.userInterfaceStyle == .dark ? UIColor(red:0.105,green:0.074,blue:0.087,alpha:1) : UIColor(red:0.975,green:0.946,blue:0.905,alpha:1) })
+ static let ink = Color(red:0.24,green:0.065,blue:0.14)
+ static let paper = Color(red:1,green:0.96,blue:0.91)
+ static let sage = Color(red:0.36,green:0.09,blue:0.21)
+ static let forest = Color.ink
+ static let captionInk = Color(red:0.39,green:0.29,blue:0.28)
 }
 func pieceName(_ c:Character)->String {
  let names=["p":"pawn","b":"bishop","n":"knight","k":"king","q":"queen","r":"rook"]

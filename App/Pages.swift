@@ -1,7 +1,7 @@
 import SwiftUI
 
-private let wine = Color(red:0.24,green:0.065,blue:0.14)
-private let ivory = Color(red:1,green:0.96,blue:0.91)
+private let wine = Color.ink
+private let ivory = Color.paper
 
 struct Cover<Action:View,Links:View>:View {
     let title:String

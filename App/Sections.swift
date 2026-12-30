@@ -1,7 +1,7 @@
 import SwiftUI
 
-private let cream = Color(red:1,green:0.96,blue:0.91)
-private let burgundy = Color(red:0.24,green:0.065,blue:0.14)
+private let cream = Color.paper
+private let burgundy = Color.ink
 
 private struct IndexTitle:View {
     let name:String
@@ -51,24 +51,24 @@ extension Home {
                 HStack {
                     Text("Courses").font(.system(.title2,design:.serif))
                     Spacer()
-                    Text("\(Course.all.count) openings").font(.subheadline).foregroundStyle(.secondary)
+                    Text("\(Course.all.count) openings").font(.subheadline).foregroundStyle(Color.captionInk)
                 }
                 VStack(spacing:0) {
                     ForEach(Array(Course.all.enumerated()),id:\.offset){ number,c in
                         Divider()
                         NavigationLink { CoursePage(course:c,open:library.open,practice:{course=$0}) } label:{
                             HStack(spacing:14) {
-                                Text(String(format:"%02d",number+1)).font(.system(.title3,design:.serif).italic()).foregroundStyle(.secondary)
+                                Text(String(format:"%02d",number+1)).font(.system(.title3,design:.serif).italic()).foregroundStyle(Color.captionInk)
                                 VStack(alignment:.leading,spacing:5) {
                                     Text(c.title).font(.system(.title3,design:.serif))
-                                    Text(c.line).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                                    Text(c.line).font(.subheadline).foregroundStyle(Color.captionInk).lineLimit(1)
                                 }
                                 Spacer(minLength:0)
                                 Image(systemName:"chevron.right").font(.subheadline)
                             }.padding(.vertical,15).contentShape(Rectangle())
                         }
                     }
-                    Text("Draft courses · Independent teaching review pending.").font(.footnote).foregroundStyle(.secondary).padding(.top,12)
+                    Text("Draft courses · Independent teaching review pending.").font(.footnote).foregroundStyle(Color.captionInk).padding(.top,12)
                 }
             }.padding(.horizontal,24).padding(.vertical,16)
         }.buttonStyle(.plain).foregroundStyle(Color.ink).scrollIndicators(.hidden)
@@ -129,9 +129,10 @@ extension Home {
                         }
                         Spacer()
                         Image(systemName:"calendar").font(.largeTitle).padding(14)
-                            .overlay(Circle().stroke(cream.opacity(0.45)))
-                    }.padding(22).foregroundStyle(cream)
-                        .background(LinearGradient(colors:[Color.forest,burgundy],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:22))
+                            .overlay(Circle().stroke(Color.ink.opacity(0.25)))
+                    }.padding(22).foregroundStyle(Color.ink)
+                        .background(LinearGradient(colors:[Color.paper,Color(red:0.94,green:0.84,blue:0.74)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:22))
+                        .overlay(RoundedRectangle(cornerRadius:22).stroke(Color.ink.opacity(0.14)))
                 }
                 IndexTitle("Train a skill")
                 LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:12){
@@ -155,7 +156,7 @@ extension Home {
                 HStack{Image(systemName:icon).font(.title2);Spacer();Image(systemName:"arrow.up.right").font(.footnote)}
                     .padding(.bottom,10)
                 Text(skill).font(.system(.title2,design:.serif))
-                Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(2,reservesSpace:true)
+                Text(detail).font(.subheadline).foregroundStyle(Color.captionInk).lineLimit(2,reservesSpace:true)
             }.padding(15).frame(maxWidth:.infinity,alignment:.leading)
                 .background(Color.paper.opacity(0.85),in:RoundedRectangle(cornerRadius:17))
                 .overlay(RoundedRectangle(cornerRadius:17).stroke(Color.ink.opacity(0.16)))

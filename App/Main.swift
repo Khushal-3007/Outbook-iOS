@@ -3,9 +3,7 @@ import SwiftUI
  init() {
 
     let bar = UINavigationBar.appearance()
-    let ink = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red:1,green:0.92,blue:0.84,alpha:1) : UIColor(red:0.24,green:0.065,blue:0.14,alpha:1)
-    }
+    let ink = UIColor(Color.ink)
     func heading(_ size: CGFloat) -> [NSAttributedString.Key:Any] {
         let font = UIFont.systemFont(ofSize:size,weight:.semibold)
         let descriptor = font.fontDescriptor.withDesign(.serif) ?? font.fontDescriptor
@@ -16,7 +14,7 @@ import SwiftUI
  }
  @StateObject var library=Library()
  @StateObject var log=TrainingLog()
- var body:some Scene{WindowGroup{Home().environmentObject(library).environmentObject(log).tint(.sage)}}
+ var body:some Scene{WindowGroup{Home().preferredColorScheme(.light).environmentObject(library).environmentObject(log).tint(.sage)}}
 }
 struct Home:View{
  @EnvironmentObject var library:Library
@@ -25,7 +23,6 @@ struct Home:View{
  @AppStorage("minutes") var minutes=15
  @State var tab=Int(ProcessInfo.processInfo.environment["OUTBOOK_TAB"] ?? "0") ?? 0
  @State var course:String?
- @AppStorage("appearance") var appearance=0
  @AppStorage("playerName") var playerName=""
  @State var reset=false
  var body:some View{
@@ -55,7 +52,7 @@ struct Home:View{
  }.toolbar(.hidden,for:.navigationBar)
  }
  }else{NavigationStack{WelcomeView{skip in tab=skip ? 1:0;ready=true}}}
- }.preferredColorScheme(appearance == 0 ? nil : (appearance == 1 ? .light : .dark)).glide(tab).glide(ready).glide(minutes).scrollDismissesKeyboard(.interactively).fullScreenCover(isPresented:Binding(get:{library.active != nil},set:{if !$0{library.active=nil}})){
+ }.glide(tab).glide(ready).glide(minutes).scrollDismissesKeyboard(.interactively).fullScreenCover(isPresented:Binding(get:{library.active != nil},set:{if !$0{library.active=nil}})){
  if let s=library.all.first(where:{$0.id==library.active}){Desk(s:s).alert("Storage",isPresented:failure){Button("OK"){library.error=""}}message:{Text(library.error)}}
  }.sheet(isPresented:Binding(get:{course != nil},set:{if !$0{course=nil}})){NavigationStack{TrainingView(course:course).toolbar{ToolbarItem(placement:.cancellationAction){Button("Done"){course=nil}}}}}
  .confirmationDialog("Erase all studies, profile and progress?",isPresented:$reset){Button("Erase all",role:.destructive){if library.replace([]){log.attempts=[];clearCoachHistory();UserDefaults.standard.removePersistentDomain(forName:Bundle.main.bundleIdentifier!);ready=false}}}
@@ -70,9 +67,6 @@ struct Home:View{
  }
  }
  var preferences:some View{Chapter{
- Section("Appearance"){
- Picker("Theme",selection:$appearance){Text("System").tag(0);Text("Light").tag(1);Text("Dark").tag(2)}
- }
  ProfileSections().toggleStyle(PressSwitch())
  Section("About"){RoyalTile()}
  }.folio().navigationTitle("Profile & settings")}
@@ -99,8 +93,8 @@ struct Home:View{
     let recent = library.all.first
     let lesson = recent == nil ? Course.all.first : Course.all.first { $0.title == recent?.title }
     let step = recent.flatMap { $0.canonical.firstIndex(of: $0.cursor) }
-    let plum = Color(red: 0.24, green: 0.065, blue: 0.14)
-    let paper = Color(red: 1, green: 0.96, blue: 0.91)
+    let plum = Color.ink
+    let paper = Color.paper
     return GeometryReader { geo in
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {

@@ -1,11 +1,10 @@
 import SwiftUI
 
 struct Folio: View {
-    @Environment(\.colorScheme) private var scheme
     var body: some View {
         ZStack {
             Color.paper
-            Image("Print9.jpg").resizable().scaledToFill().containerRelativeFrame([.horizontal,.vertical]).clipped().opacity(scheme == .dark ? 0.06 : 0.24)
+            Image("Print9.jpg").resizable().scaledToFill().containerRelativeFrame([.horizontal,.vertical]).clipped().opacity(0.21)
             LinearGradient(colors:[.clear,Color.paper.opacity(0.96)],startPoint:.top,endPoint:.bottom)
         }.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
     }
@@ -38,12 +37,10 @@ struct Contents: View {
                 }
             }.overlay(alignment:.bottom){Divider()}
         }.buttonStyle(.plain).padding(.horizontal,24).padding(.top,8)
-        .foregroundStyle(tab == 0 ? Color(red:0.24,green:0.065,blue:0.14) : Color.ink)
+        .foregroundStyle(Color.ink)
     }
 }
-extension Color {
-    static let ink = Color(uiColor:UIColor { $0.userInterfaceStyle == .dark ? UIColor(red:1,green:0.92,blue:0.84,alpha:1) : UIColor(red:0.24,green:0.065,blue:0.14,alpha:1) })
-}
+
 struct Unroll:View {
     @Binding var text:String
     let hint:String

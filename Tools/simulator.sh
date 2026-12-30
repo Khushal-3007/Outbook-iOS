@@ -3,8 +3,9 @@ id=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; print
 
 xcodebuild -jobs 3 -quiet -scheme Outbook -configuration Release -destination "id=$id" -derivedDataPath DD CODE_SIGNING_ALLOWED=NO build 2>&1 | tee sim.log
 xcrun simctl bootstatus "$id" -b
+xcrun simctl ui "$id" appearance dark
 xcrun simctl install "$id" DD/Build/Products/Release-iphonesimulator/Outbook.app
-xcrun simctl launch "$id" com.khushal.outbook -verify
+xcrun simctl launch "$id" com.khushal.outbook -verify -appearance 2
 sleep 12
 xcrun simctl io "$id" screenshot preview.png
 dir=$(xcrun simctl get_app_container "$id" com.khushal.outbook data)
