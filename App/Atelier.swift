@@ -44,7 +44,12 @@ struct Contents: View {
 struct Unroll:View {
     @Binding var text:String
     let hint:String
-    @State private var open=false
+    @State private var open:Bool
+    init(text:Binding<String>,hint:String,expand:Bool=false){
+        self._text=text
+        self.hint=hint
+        self._open=State(initialValue:expand)
+    }
     @FocusState private var focus:Bool
     var body:some View {
         HStack {

@@ -17,6 +17,7 @@ import SwiftUI
  var body:some Scene{WindowGroup{Home().preferredColorScheme(.light).environmentObject(library).environmentObject(log).tint(.sage)}}
 }
 struct Home:View{
+ @Environment(\.dynamicTypeSize) var typeSize
  @EnvironmentObject var library:Library
  @EnvironmentObject var log:TrainingLog
  @AppStorage("welcomeDone") var ready=false

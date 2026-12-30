@@ -122,7 +122,7 @@ struct Desk:View{
  .sheet(isPresented:Binding(get:{!preview.isEmpty},set:{if !$0{preview=[]}})){
  var draft:Study {var d=s;for m in preview{if !d.add(m){break}};return d}
  VStack{Text("Line preview").font(.system(.title2,design:.serif).bold());Diagram(fen:draft.node.fen,flipped:s.flipped);Text(draft.path.suffix(preview.count).compactMap{draft.nodes[$0].ply?.san}.joined(separator:" "))
- Button("Explore line"){lib.save(draft);preview=[]}.buttonStyle(PaperButton());Button("Close"){preview=[]}}.padding()
+ Button("Explore line"){lib.save(draft);preview=[]}.buttonStyle(PaperButton());Button("Close"){preview=[]}}.padding().frame(maxWidth:.infinity,maxHeight:.infinity).background{Folio()}
  }
  }
  }

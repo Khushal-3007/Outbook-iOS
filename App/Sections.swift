@@ -104,7 +104,7 @@ extension Home {
                     Text("Recent studies").font(.system(.title2,design:.serif))
                     studies
                 }
-            }.padding(.horizontal,20).padding(.vertical,16)
+            }.padding(.horizontal,24).padding(.vertical,16)
         }.buttonStyle(.plain).foregroundStyle(Color.ink).scrollIndicators(.hidden)
     }
     private func labTool(_ title:String,_ icon:String,_ format:String)->some View{
@@ -135,7 +135,7 @@ extension Home {
                         .overlay(RoundedRectangle(cornerRadius:22).stroke(Color.ink.opacity(0.14)))
                 }
                 IndexTitle("Train a skill")
-                LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:12){
+                LazyVGrid(columns:Array(repeating:GridItem(.flexible()),count:typeSize >= .xxLarge ? 1 : 2),spacing:12){
                     skillLink("Recall","Remember a line","arrow.counterclockwise")
                     skillLink("Reason","Explain a move","text.bubble")
                     skillLink("Adapt","Handle a surprise","arrow.triangle.branch")
@@ -147,7 +147,7 @@ extension Home {
                     Divider()
                     NavigationLink{MetricsView()}label:{galleryRow("Practice history","")}
                 }
-            }.padding(.horizontal,22).padding(.vertical,20)
+            }.padding(.horizontal,24).padding(.vertical,20)
         }.buttonStyle(.plain).foregroundStyle(Color.ink).scrollIndicators(.hidden)
     }
     private func skillLink(_ skill:String,_ detail:String,_ icon:String)->some View {
@@ -156,7 +156,7 @@ extension Home {
                 HStack{Image(systemName:icon).font(.title2);Spacer();Image(systemName:"arrow.up.right").font(.footnote)}
                     .padding(.bottom,10)
                 Text(skill).font(.system(.title2,design:.serif))
-                Text(detail).font(.subheadline).foregroundStyle(Color.captionInk).lineLimit(2,reservesSpace:true)
+                Text(detail).font(.subheadline).foregroundStyle(Color.captionInk).fixedSize(horizontal:false,vertical:true).frame(minHeight:36,alignment:.topLeading)
             }.padding(15).frame(maxWidth:.infinity,alignment:.leading)
                 .background(Color.paper.opacity(0.85),in:RoundedRectangle(cornerRadius:17))
                 .overlay(RoundedRectangle(cornerRadius:17).stroke(Color.ink.opacity(0.16)))
@@ -165,6 +165,7 @@ extension Home {
     var personal:some View {
         ScrollView {
             VStack(alignment:.leading,spacing:22) {
+                NavigationLink { preferences } label:{
                 HStack(spacing:16) {
                     Image("Print1.jpg").resizable().scaledToFill().frame(width:86,height:86)
                         .scaleEffect(1.6,anchor:.trailing).clipShape(Circle())
@@ -173,6 +174,7 @@ extension Home {
                         IndexTitle(playerName.isEmpty ? "My profile" : playerName)
                         NavigationLink("Profile & settings  ↗"){preferences}.font(.subheadline.weight(.medium))
                     }
+                }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
                 }
                 WeekStrip(attempts:log.attempts)
                 HStack{

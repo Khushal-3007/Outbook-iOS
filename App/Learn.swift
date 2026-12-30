@@ -189,7 +189,7 @@ struct CatalogList: View {
     var body: some View {
         let results = matches
         Chapter {
-            Section { Unroll(text:$term,hint:"Name, ECO, moves or FEN") }
+            Section { Unroll(text:$term,hint:"Name, ECO, moves or FEN",expand:term.isEmpty) }
             Section {
                 Picker("ECO family", selection: $family) {
                     ForEach(["All","A","B","C","D","E"], id: \.self) { Text($0) }

@@ -32,7 +32,11 @@ for screen in practice editor; do
  sleep 5
  xcrun simctl io "$id" screenshot "$screen.png"
 done
-xcrun simctl ui "$id" appearance dark
+xcrun simctl ui "$id" content_size accessibility-medium
+SIMCTL_CHILD_OUTBOOK_TAB=3 xcrun simctl launch --terminate-running-process "$id" com.khushal.outbook -verify
+sleep 6
+xcrun simctl io "$id" screenshot large.png
+xcrun simctl ui "$id" content_size large
 xcrun simctl launch --terminate-running-process "$id" com.khushal.outbook -verify -deskPreview -variation
 sleep 9
 xcrun simctl io "$id" screenshot variation.png

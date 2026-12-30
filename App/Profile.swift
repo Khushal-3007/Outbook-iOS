@@ -25,7 +25,7 @@ struct WelcomeView: View {
                     }
                 }.folio().navigationTitle("Study preferences")
             case 3:
-                DiagnosticView { stage = 4 }
+                DiagnosticView { stage = 4 }.folio()
             case 4:
                 Chapter {
                     Roadmap()
