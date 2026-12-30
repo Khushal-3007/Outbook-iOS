@@ -2,7 +2,7 @@ import SwiftUI
 struct Desk:View{
  @EnvironmentObject var lib:Library
  @Environment(\.accessibilityReduceMotion) var reduceMotion
- @Namespace private var underline
+ @State private var expanded=false
  let s:Study
  init(s:Study){self.s=s}
  @State private var lines=[Candidate]()
@@ -46,48 +46,34 @@ struct Desk:View{
  NavigationStack{
  GeometryReader{geo in
  if let p=Position(fen:s.node.fen){
- let boardSize=max(1,min(geo.size.width-44,geo.size.height*0.485))
- let reading=Reading(p,results,draw:s.repetitions>=5)
+ let boardSize=max(1,min(geo.size.width-(enabled ? 36:20),geo.size.height*(expanded ? 0.26:0.485)))
  VStack(spacing:0){
- HStack(spacing:8){
- if enabled{
- Text(reading?.text ?? "—").font(.subheadline.bold().monospacedDigit()).foregroundStyle(Color.ink)
- .padding(.horizontal,8).frame(height:28).background(.white,in:Capsule())
- }else{Button("Evaluate"){reviewEnabled=true}.font(.subheadline.bold())}
- Text(p.terminal ? p.state : (p.white ? "White to move":"Black to move")).font(.subheadline.weight(.medium))
- Spacer(minLength:1)
- if let grade{grade.badge}
- else if token != id && enabled && !stopped && !p.terminal && s.repetitions<5{ProgressView().controlSize(.small)}
- Button{change{$0.flipped.toggle()}}label:{Image(systemName:"arrow.triangle.2.circlepath").frame(width:44,height:44)}.accessibilityLabel("Flip board")
- }.lineLimit(1).minimumScaleFactor(0.7).padding(.leading,12).padding(.trailing,4)
- if s.repetitions>=5 {Text("Draw by fivefold repetition")}
- else if s.repetitions>=3 || (Int(p.fen.components(separatedBy:" ")[4]) ?? 0)>=100 {Text("Draw claim available")}
- HStack(spacing:8){
- if enabled{ScoreRail(reading:reading,flipped:s.flipped).frame(height:boardSize)}
+ masthead
+ if !expanded { notation }
+ HStack(spacing:6){
+ if enabled { ScoreRail(reading:Reading(p,results,draw:s.repetitions>=5),flipped:s.flipped).frame(height:boardSize) }
  Group{
- if p.terminal || s.repetitions>=5 {Diagram(fen:p.fen,flipped:s.flipped)}
+ if p.terminal || s.repetitions>=5 {Diagram(fen:p.fen,flipped:s.flipped,last:s.node.ply?.uci ?? "")}
  else {InteractiveBoard(position:p,flipped:s.flipped,last:s.node.ply?.uci ?? ""){m in change{_=$0.add(m)}}}
  }.frame(width:boardSize,height:boardSize).boardFinish()
- }
- moveStrip
- panelTabs
- if s.checkpoint != nil {
- Button{command("return")}label:{Label("Return to lesson",systemImage:"arrow.uturn.backward").font(.subheadline.bold()).frame(maxWidth:.infinity,minHeight:44).background(Color.sage.opacity(0.12),in:Capsule())}.padding(.horizontal)
- }
+ }.padding(.top,4)
+ status(p)
+ VStack(spacing:0){
+ workHeader
  ScrollViewReader{reader in
  ScrollView{
- VStack(alignment:.leading,spacing:3){
+ VStack(alignment:.leading,spacing:6){
  Color.clear.frame(height:0).id("top")
  panel(p,reader)
  Text(openingName(s.path.map{s.nodes[$0]})).font(.footnote).foregroundStyle(Color.captionInk)
- }.padding(.horizontal,14).padding(.bottom,22).frame(maxWidth:.infinity,alignment:.leading)
+ }.padding(.horizontal,18).padding(.bottom,22).frame(maxWidth:.infinity,alignment:.leading)
  }.onChange(of:s.cursor){reader.scrollTo("top",anchor:.top)}.onChange(of:s.panel){reader.scrollTo("top",anchor:.top)}
- }.background(Color.paper,in:RoundedRectangle(cornerRadius:18)).padding(.horizontal,10).glide(s.panel)
- Divider().padding(.horizontal,20)
- controls(p)
-
-
- }
+ }.glide(s.panel)
+ Divider()
+ playback
+ }.background(Color(red:1,green:0.985,blue:0.956),in:UnevenRoundedRectangle(topLeadingRadius:26,topTrailingRadius:26))
+ .shadow(color:Color.ink.opacity(0.08),radius:14,y:-3)
+ }.glide(expanded)
  .task(id:id){
  guard phase == .active,!stopped,enabled else{return}
  let key=id
@@ -111,7 +97,7 @@ struct Desk:View{
  grades[current]=Assessment.grade(before,ply,p,prior,reading,book:opening.hasPrefix("Exact") || opening.hasPrefix("Position match"))
  }.onChange(of:id){ob_stop()}.onDisappear{ob_stop()}
  }
- }.scrollDismissesKeyboard(.interactively).background{Folio()}.navigationTitle(s.title)
+ }.scrollDismissesKeyboard(.interactively).background{Color.paper.ignoresSafeArea()}.toolbar(.hidden,for:.navigationBar)
  .overlay(alignment:.bottom){
  if let old=previousMark {
  HStack{Text("Position saved"); Spacer();Button("Undo"){
@@ -124,26 +110,6 @@ struct Desk:View{
  .task(id:old.id){try? await Task.sleep(for:.seconds(5));if !Task.isCancelled{previousMark=nil}}
  }
  }.glide(previousMark?.id).navigationBarTitleDisplayMode(.inline)
- .toolbar{
- ToolbarItem(placement:.topBarLeading){Button("Done"){lib.active=nil}}
- ToolbarItem{Button{command("save")}label:{Image(systemName:s.node.saved ? "bookmark.fill":"bookmark").contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce,value:s.node.saved)}.accessibilityLabel("Bookmark")}
- ToolbarItem{Menu{
- Menu("Legal moves"){
- if let p=Position(fen:s.node.fen){
- ForEach(p.moves,id:\.self){m in Button(m.san){change{_=$0.add(m.uci)}}}
- }
- }.disabled(s.repetitions>=5)
-
- Button("Go to start",systemImage:"backward.end.fill"){go(0)}.disabled(s.cursor==0)
- Button("Go to end",systemImage:"forward.end.fill"){var d=s;while let i=d.next{d.jump(i)};lib.save(d)}.disabled(s.next==nil)
- Divider()
- ShareLink("Share PGN",item:s.pgn)
- Button("Copy FEN"){UIPasteboard.general.string=s.node.fen}
- Button("Add to White repertoire"){change{$0.nodes[s.cursor].side="White"}}
- Button("Add to Black repertoire"){change{$0.nodes[s.cursor].side="Black"}}
- if !s.node.side.isEmpty{Button("Remove from repertoire"){change{$0.nodes[s.cursor].side=""}}}
- } label:{Image(systemName:"ellipsis.circle").accessibilityLabel("Study options")}}
- }
  .alert("Save position",isPresented:$edit){
  TextField("Label",text:$label);TextField("Notes",text:$note)
  Button("Save"){previousMark=s.node;change{$0.nodes[s.cursor].saved=true;$0.nodes[s.cursor].label=label;$0.nodes[s.cursor].note=note}}
@@ -175,57 +141,96 @@ struct Desk:View{
  let parts=s.nodes[k].fen.split(separator:" ")
  return String(parts[5])+(parts[1]=="w" ? ". ":"… ")+m.san
  }
- var moveStrip:some View{
- let route=s.checkpoint==nil && !s.canonical.isEmpty ? s.canonical:s.path
- let start=max(0,min((route.firstIndex(of:s.cursor) ?? 0)-2,route.count-4))
- return HStack(spacing:4){
- ForEach(Array(route.dropFirst(start).prefix(4)),id:\.self){i in
+ var masthead:some View{
+ HStack(spacing:6){
+ Button{lib.active=nil}label:{Image(systemName:"chevron.left").frame(width:44,height:48)}.accessibilityLabel("Done")
+ Text(s.title).font(.system(.title2,design:.serif).weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+ Spacer(minLength:0)
+ Button{command("save")}label:{Image(systemName:s.node.saved ? "bookmark.fill":"bookmark").frame(width:40,height:44)}.accessibilityLabel("Bookmark")
+ Menu{
+ Menu("Legal moves"){
+ if let p=Position(fen:s.node.fen){
+ ForEach(p.moves,id:\.self){m in Button(m.san){change{_=$0.add(m.uci)}}}
+ }
+ }.disabled(s.repetitions>=5)
+
+ Button("Go to start",systemImage:"backward.end.fill"){go(0)}.disabled(s.cursor==0)
+ Button("Go to end",systemImage:"forward.end.fill"){var d=s;while let i=d.next{d.jump(i)};lib.save(d)}.disabled(s.next==nil)
+ Divider()
+ ShareLink("Share PGN",item:s.pgn)
+ Button("Copy FEN"){UIPasteboard.general.string=s.node.fen}
+ Button("Add to White repertoire"){change{$0.nodes[s.cursor].side="White"}}
+ Button("Add to Black repertoire"){change{$0.nodes[s.cursor].side="Black"}}
+ if !s.node.side.isEmpty{Button("Remove from repertoire"){change{$0.nodes[s.cursor].side=""}}}
+ }label:{Image(systemName:"ellipsis").frame(width:44,height:44)}.accessibilityLabel("Study options")
+ }.foregroundStyle(Color.ink).padding(.trailing,4)
+ }
+ var route:[Int]{s.checkpoint==nil && !s.canonical.isEmpty ? s.canonical:s.path}
+ var notation:some View{
+ let start=max(0,min((route.firstIndex(of:s.cursor) ?? 0)-2,route.count-5))
+ return HStack(spacing:0){
+ Menu{
+ ForEach(route,id:\.self){i in Button(moveLabel(i)){go(i)}}
+ }label:{Image(systemName:"list.number").frame(width:44,height:44)}.accessibilityLabel("Jump to move")
+ ForEach(Array(route.dropFirst(start).prefix(5)),id:\.self){i in
  Button{go(i)}label:{
- Text(moveLabel(i)).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.65)
- .frame(maxWidth:.infinity,minHeight:34).foregroundStyle(i==s.cursor ? Color.paper:Color.ink)
- .background(i==s.cursor ? Color.ink:Color.clear,in:RoundedRectangle(cornerRadius:9))
+ Text(moveLabel(i).replacingOccurrences(of:" ",with:"")).font(.system(.subheadline,design:.rounded).weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6)
+ .frame(maxWidth:.infinity,minHeight:32).foregroundStyle(Color.ink)
+ .background(i==s.cursor ? Color.white:Color.clear,in:Capsule())
+ .frame(minHeight:44).contentShape(Rectangle())
  }.accessibilityAddTraits(i==s.cursor ? .isSelected:[])
  }
- }.padding(.horizontal,12).frame(height:44)
+ if route.count==1{Text("Play a move to begin").font(.subheadline).padding(.horizontal,12)}
+ }.padding(.trailing,6).background(Color.ink.opacity(0.075),in:Capsule()).padding(.horizontal,10).padding(.bottom,6)
  }
- var timeline:some View{
- let path=s.checkpoint==nil && !s.canonical.isEmpty ? s.canonical:s.path
- return Menu {
- ForEach(path,id:\.self){i in Button(moveLabel(i)){go(i)}}
- }label:{
+ func status(_ p:Position)->some View{
  HStack(spacing:8){
- Text(moveLabel(s.cursor)).font(.system(.headline,design:.serif)).monospacedDigit().contentTransition(.numericText())
- Image(systemName:"chevron.down").font(.caption.bold())
- }.minimumScaleFactor(0.65).frame(minHeight:38).foregroundStyle(Color.ink)
- .frame(maxWidth:.infinity,minHeight:48)
- }.accessibilityLabel("Jump to move, "+moveLabel(s.cursor))
- }
- var panelTabs:some View {
- HStack(spacing:0){
- ForEach(0..<4){i in
- Button{change{$0.panel=i}}label:{
- Text(["Coach","Moves","Analysis","Branches"][i])
- .font(.system(.body,design:.serif).weight(s.panel==i ? .semibold:.regular))
- .lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth:.infinity,minHeight:44)
- .overlay(alignment:.bottom){if s.panel==i{Capsule().frame(height:2).matchedGeometryEffect(id:"section",in:underline)}}
- }.accessibilityAddTraits(s.panel==i ? .isSelected:[])
- }
- }.foregroundStyle(Color.ink).overlay(alignment:.bottom){Divider()}.padding(.horizontal,16).glide(s.panel)
- }
- func controls(_ p:Position)->some View{
- HStack(spacing:4){
- Button{command("back")}label:{Image(systemName:"chevron.left").frame(width:44,height:48)}.disabled(s.cursor==0).accessibilityLabel("Previous move")
- timeline
- Button{command("next")}label:{Image(systemName:"chevron.right").frame(width:44,height:48)}.disabled(s.next==nil).accessibilityLabel("Next move")
+ if enabled{
+ Text(Reading(p,results,draw:s.repetitions>=5)?.text ?? "—").font(.subheadline.bold().monospacedDigit())
+ }else{Button("Evaluate"){reviewEnabled=true}}
+ Divider().frame(height:16)
+ Circle().fill(p.white ? Color.white:Color.ink).overlay(Circle().stroke(Color.ink)).frame(width:11,height:11)
+ Text(statusText(p)).font(.subheadline.weight(.medium))
  Spacer(minLength:0)
- if let next=s.next{
- Button{command("next")}label:{HStack{Text("Play");Text(s.nodes[next].ply?.san ?? "").fontWeight(.bold);Image(systemName:"chevron.right").font(.caption)}.frame(minWidth:62,minHeight:34)}.buttonStyle(PaperButton()).tint(.forest)
- }else if s.cursor==s.canonical.last && Course.all.contains(where:{$0.title==s.title}){
- Button("Practice"){practice=true}.buttonStyle(PaperButton()).controlSize(.large).tint(.forest)
- }else{
- Button("Save position"){command("save")}.buttonStyle(PaperButton()).controlSize(.large).tint(.forest)
+ if s.checkpoint != nil{Button("Return"){command("return")}.fontWeight(.semibold)}
+ if token != id && enabled && !stopped && !p.terminal && s.repetitions<5{ProgressView().controlSize(.small)}
+ Button{change{$0.flipped.toggle()}}label:{Image(systemName:"arrow.triangle.2.circlepath").frame(width:44,height:44)}.accessibilityLabel("Flip board")
+ }.lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(Color.ink).padding(.leading,16).padding(.trailing,4)
  }
- }.lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal,12).padding(.vertical,6)
+ func statusText(_ p:Position)->String{
+ if s.repetitions>=5{return "Fivefold repetition"}
+ if !p.state.isEmpty{return p.state}
+ if s.repetitions>=3 || (Int(p.fen.components(separatedBy:" ")[4]) ?? 0)>=100{return "Draw claim available"}
+ return p.white ? "White to move":"Black to move"
+ }
+ var workHeader:some View{
+ HStack(spacing:8){
+ Menu{
+ ForEach(0..<4){i in
+ Button{change{$0.panel=i}}label:{Label(["Coach","Moves","Analysis","Branches"][i],systemImage:["bubble.left","list.number","chart.bar","arrow.triangle.branch"][i])}
+ }
+ }label:{
+ HStack(spacing:6){Text(["Coach","Moves","Analysis","Branches"][min(3,max(0,s.panel))]).font(.system(.title2,design:.serif));Image(systemName:"chevron.down").font(.caption.bold())}.frame(minHeight:46)
+ }
+ Spacer(minLength:0)
+ if let grade{grade.badge}
+ Button{expanded.toggle()}label:{Image(systemName:expanded ? "arrow.down.right.and.arrow.up.left":"arrow.up.left.and.arrow.down.right").frame(width:44,height:46)}.accessibilityLabel(expanded ? "Enlarge board":"Expand panel")
+ }.padding(.leading,18).padding(.trailing,4).foregroundStyle(Color.ink)
+ }
+ var playback:some View{
+ HStack(spacing:0){
+ Button{go(0)}label:{Image(systemName:"backward.end.fill").frame(width:44,height:50)}.disabled(s.cursor==0).accessibilityLabel("Go to start")
+ Button{command("back")}label:{Image(systemName:"chevron.left").frame(width:44,height:50)}.disabled(s.cursor==0).accessibilityLabel("Previous move")
+ Group{
+ if let next=s.next{
+ Button{command("next")}label:{Text("Play "+(s.nodes[next].ply?.san ?? "")).frame(maxWidth:.infinity)}
+ }else if s.cursor==s.canonical.last && Course.all.contains(where:{$0.title==s.title}){
+ Button("Practice"){practice=true}
+ }else{Button("Save"){command("save")}}
+ }.buttonStyle(PaperButton()).frame(maxWidth:.infinity)
+ Button{command("next")}label:{Image(systemName:"chevron.right").frame(width:44,height:50)}.disabled(s.next==nil).accessibilityLabel("Next move")
+ Button{var d=s;while let i=d.next{d.jump(i)};lib.save(d)}label:{Image(systemName:"forward.end.fill").frame(width:44,height:50)}.disabled(s.next==nil).accessibilityLabel("Go to end")
+ }.padding(.horizontal,10).padding(.vertical,6)
  }
  @ViewBuilder func panel(_ p:Position,_ reader:ScrollViewProxy)->some View{
  switch s.panel{
@@ -236,7 +241,7 @@ struct Desk:View{
  }else{
  if let grade,let parent=s.node.parent{
  VStack(alignment:.leading,spacing:6){
- Text(grade.reason).font(.subheadline).padding(.top,10)
+ Text(grade.reason).font(.system(.body,design:.serif)).lineSpacing(2)
  HStack{
  Button("Engine line"){showAlternative=true}.frame(minHeight:44)
  Spacer()
