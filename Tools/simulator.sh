@@ -17,28 +17,28 @@ grep -q "branch true coach true pgn true courses 8 diagnostics true bestmove" re
 
 for tab in 1 2 3 4; do
   SIMCTL_CHILD_OUTBOOK_TAB="$tab" xcrun simctl launch --terminate-running-process "$id" com.khushal.outbook -verify
-  sleep 5
+  sleep 12
   xcrun simctl io "$id" screenshot "tab$tab.png"
 done
 xcrun simctl launch --terminate-running-process "$id" com.khushal.outbook -verify -deskPreview
-sleep 9
+sleep 14
 xcrun simctl io "$id" screenshot desk.png
 xcrun simctl launch --terminate-running-process "$id" com.khushal.outbook
-sleep 5
+sleep 12
 xcrun simctl io "$id" screenshot welcome.png
 
 for screen in practice editor; do
  xcrun simctl launch --terminate-running-process "$id" com.khushal.outbook "-${screen}Preview"
- sleep 5
+ sleep 12
  xcrun simctl io "$id" screenshot "$screen.png"
 done
 xcrun simctl ui "$id" content_size accessibility-medium
 SIMCTL_CHILD_OUTBOOK_TAB=3 xcrun simctl launch --terminate-running-process "$id" com.khushal.outbook -verify
-sleep 6
+sleep 12
 xcrun simctl io "$id" screenshot large.png
 xcrun simctl ui "$id" content_size large
 xcrun simctl launch --terminate-running-process "$id" com.khushal.outbook -verify -deskPreview -variation
-sleep 9
+sleep 14
 xcrun simctl io "$id" screenshot variation.png
 
 

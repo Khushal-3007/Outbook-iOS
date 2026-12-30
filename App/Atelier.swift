@@ -1,10 +1,25 @@
 import SwiftUI
 
+enum Plate {
+    static let knight = load("Print1", fallback:"lightn")
+    static let queen = load("Print18", fallback:"lightq")
+    static let tower = load("Print9", fallback:"lightr")
+
+    private static func load(_ name:String, fallback:String) -> Image {
+        if let path = Bundle.main.path(forResource:name,ofType:"jpg"),
+           let photo = UIImage(contentsOfFile:path) {
+            return Image(uiImage:photo).renderingMode(.original)
+        }
+        return Image(uiImage:chessSprites[fallback] ?? UIImage()).renderingMode(.original)
+    }
+}
+
+
 struct Folio: View {
     var body: some View {
         ZStack {
             Color.paper
-            Image("Print9.jpg").resizable().scaledToFill().containerRelativeFrame([.horizontal,.vertical]).clipped().opacity(0.21)
+            Plate.tower.resizable().scaledToFill().containerRelativeFrame([.horizontal,.vertical]).clipped().opacity(0.21)
             LinearGradient(colors:[.clear,Color.paper.opacity(0.96)],startPoint:.top,endPoint:.bottom)
         }.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
     }

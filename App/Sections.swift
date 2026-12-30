@@ -42,7 +42,7 @@ extension Home {
                         .frame(maxWidth:.infinity,minHeight:148,alignment:.leading)
                         .background {
                             GeometryReader { g in
-                                Image("Print18.jpg").resizable().scaledToFill()
+                                Plate.queen.resizable().scaledToFill()
                                     .frame(width:g.size.width,height:g.size.height).offset(y:28)
                                     .overlay(LinearGradient(colors:[cream,cream.opacity(0.95),.clear],startPoint:.leading,endPoint:UnitPoint(x:0.68,y:0.5)))
                             }
@@ -167,8 +167,8 @@ extension Home {
             VStack(alignment:.leading,spacing:22) {
                 NavigationLink { preferences } label:{
                 HStack(spacing:16) {
-                    Image("Print1.jpg").resizable().scaledToFill().frame(width:86,height:86)
-                        .scaleEffect(1.6,anchor:.trailing).clipShape(Circle())
+                    Plate.knight.resizable().scaledToFill().frame(width:86,height:86)
+                        .offset(x:-17).background(Color.paper).clipShape(Circle())
                         .overlay(Circle().stroke(Color.ink.opacity(0.16))).accessibilityHidden(true)
                     VStack(alignment:.leading,spacing:5){
                         IndexTitle(playerName.isEmpty ? "My profile" : playerName)
