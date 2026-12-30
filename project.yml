@@ -34,3 +34,23 @@ targets:
 
 
 
+  OutbookUI:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Outbook
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.khushal.outbook.uitests
+        TEST_TARGET_NAME: Outbook
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+schemes:
+  Audit:
+    build:
+      targets:
+        Outbook: all
+        OutbookUI: [test]
+    test:
+      targets: [OutbookUI]
