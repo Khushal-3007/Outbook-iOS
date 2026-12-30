@@ -110,10 +110,9 @@ struct Desk:View{
  }
  }
  @ViewBuilder private func workspace(_ p:Position,_ geo:GeometryProxy)->some View{
- let boardSize=max(1,min(geo.size.width-(enabled ? 36:20),geo.size.height*(expanded ? 0.26:0.485)))
+ let boardSize=max(1,min(geo.size.width-(enabled ? 36:20),geo.size.height*(expanded ? 0.26:0.55)))
  VStack(spacing:0){
- masthead
- if !expanded { notation }
+ masthead(p)
  HStack(spacing:6){
  if enabled { rail(p).frame(height:boardSize) }
  Group{
@@ -121,7 +120,10 @@ struct Desk:View{
  else {InteractiveBoard(position:p,flipped:s.flipped,last:s.node.ply?.uci ?? ""){m in change{_=$0.add(m)}}}
  }.frame(width:boardSize,height:boardSize).boardFinish()
  }.padding(.top,4)
- status(p)
+ if !expanded {
+ notation
+ compactCoach(p)
+ }else{
  VStack(spacing:0){
  workHeader
  ScrollViewReader{reader in
@@ -133,10 +135,10 @@ struct Desk:View{
  }.padding(.horizontal,18).padding(.bottom,22).frame(maxWidth:.infinity,alignment:.leading)
  }.onChange(of:s.cursor){reader.scrollTo("top",anchor:.top)}.onChange(of:s.panel){reader.scrollTo("top",anchor:.top)}
  }.glide(s.panel)
- Divider()
- playback
  }.background(Color(red:1,green:0.985,blue:0.956),in:UnevenRoundedRectangle(topLeadingRadius:26,topTrailingRadius:26))
  .shadow(color:Color.ink.opacity(0.08),radius:14,y:-3)
+ }
+ playback
  }.glide(expanded)
  .task(id:id){await evaluate(p)}.onDisappear{activeSearch=nil}
  }
@@ -181,13 +183,53 @@ struct Desk:View{
  let parts=s.nodes[k].fen.split(separator:" ")
  return String(parts[5])+(parts[1]=="w" ? ". ":"… ")+m.san
  }
- var masthead:some View{
+ func prompt(_ p:Position)->String {
+ if !enabled{return "Turn on analysis to review your moves."}
+ if p.terminal || s.repetitions>=5{return statusText(p)}
+ if let grade, [.mistake,.blunder,.miss,.inaccuracy].contains(grade.quality){return grade.reason}
+ if let idea=Teaching.lesson(p,opening:s.title),let tip=Teaching.teaching(idea,on:p,compare:false){return tip.text}
+ if !lesson.isEmpty{return lesson}
+ if let grade,grade.quality != .book{return grade.reason}
+ if let san=s.node.ply?.san{return "What changed after "+san+"?"}
+ return "Play a move on the board or ask the coach for a hint."
+ }
+ func compactCoach(_ p:Position)->some View{
+ VStack(alignment:.leading,spacing:0){
+ HStack{
+ Button{
+ if !enabled{reviewEnabled=true}
+ change{$0.panel=0};expanded=true
+ }label:{
+ HStack(spacing:6){Text(enabled ? "Coach":"Analyze").font(.headline);Image(systemName:"chevron.up").font(.caption.bold())}.frame(minHeight:44)
+ }
+ Spacer()
+ if let grade{grade.badge}
+ }.foregroundStyle(Color.ink)
+ ScrollView{
+ Text(prompt(p)).font(.system(.title3,design:.serif)).lineSpacing(3).frame(maxWidth:.infinity,alignment:.leading).padding(.bottom,8)
+ }.id(s.node.id).scrollBounceBehavior(.basedOnSize)
+ }.padding(.horizontal,22).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
+ }
+ func masthead(_ p:Position)->some View{
  HStack(spacing:6){
  Button{lib.active=nil}label:{Image(systemName:"chevron.left").frame(width:44,height:48)}.accessibilityLabel("Done")
+ VStack(alignment:.leading,spacing:2){
  Text(s.title).font(.system(.title2,design:.serif).weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+ HStack(spacing:8){
+ Circle().fill(p.white ? Color.white:Color.ink).overlay(Circle().stroke(Color.ink)).frame(width:10,height:10)
+ Text(statusText(p)).lineLimit(1)
+ if enabled{Text(Reading(p,visibleLines,draw:s.repetitions>=5)?.text ?? "—").monospacedDigit()}
+ }.font(.subheadline.weight(.medium)).foregroundStyle(Color.captionInk)
+ }.padding(.vertical,6)
  Spacer(minLength:0)
- Button{command("save")}label:{Image(systemName:s.node.saved ? "bookmark.fill":"bookmark").frame(width:40,height:44)}.accessibilityLabel("Bookmark")
+ if s.checkpoint != nil{Button("Return"){command("return")}}else{
+ Button{command("save")}label:{Image(systemName:s.node.saved ? "bookmark.fill":"bookmark").frame(width:40,height:44)}.accessibilityLabel("Bookmark")}
  Menu{
+ Button("Flip board",systemImage:"arrow.triangle.2.circlepath"){change{$0.flipped.toggle()}}
+ ForEach(0..<4){i in
+ Button(["Coach","Move list","Analysis","Branches"][i]){change{$0.panel=i};expanded=true}
+ }
+ Divider()
  Menu("Legal moves"){
  if let p=Position(fen:s.node.fen){
  ForEach(p.moves,id:\.self){m in Button(m.san){change{_=$0.add(m.uci)}}}
@@ -220,22 +262,8 @@ struct Desk:View{
  .frame(minHeight:44).contentShape(Rectangle())
  }.accessibilityAddTraits(i==s.cursor ? .isSelected:[])
  }
- if route.count==1{Text("Play a move to begin").font(.subheadline).padding(.horizontal,12)}
- }.padding(.trailing,6).background(Color.ink.opacity(0.075),in:Capsule()).padding(.horizontal,10).padding(.bottom,6)
- }
- func status(_ p:Position)->some View{
- HStack(spacing:8){
- if enabled{
- Text(Reading(p,visibleLines,draw:s.repetitions>=5)?.text ?? "—").font(.subheadline.bold().monospacedDigit())
- }else{Button("Evaluate"){reviewEnabled=true}}
- Divider().frame(height:16)
- Circle().fill(p.white ? Color.white:Color.ink).overlay(Circle().stroke(Color.ink)).frame(width:11,height:11)
- Text(statusText(p)).font(.subheadline.weight(.medium))
- Spacer(minLength:0)
- if s.checkpoint != nil{Button("Return"){command("return")}.fontWeight(.semibold)}
- if token != id && enabled && !stopped && !p.terminal && s.repetitions<5{ProgressView().controlSize(.small)}
- Button{change{$0.flipped.toggle()}}label:{Image(systemName:"arrow.triangle.2.circlepath").frame(width:44,height:44)}.accessibilityLabel("Flip board")
- }.lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(Color.ink).padding(.leading,16).padding(.trailing,4)
+ if route.count==1{Spacer()}
+ }.padding(.trailing,6).padding(.horizontal,10).padding(.vertical,4).overlay(alignment:.bottom){Divider().padding(.horizontal,22)}
  }
  func statusText(_ p:Position)->String{
  if s.repetitions>=5{return "Fivefold repetition"}
@@ -258,19 +286,19 @@ struct Desk:View{
  }.padding(.leading,18).padding(.trailing,4).foregroundStyle(Color.ink)
  }
  var playback:some View{
- HStack(spacing:0){
- Button{go(0)}label:{Image(systemName:"backward.end.fill").frame(width:44,height:50)}.disabled(s.cursor==0).accessibilityLabel("Go to start")
- Button{command("back")}label:{Image(systemName:"chevron.left").frame(width:44,height:50)}.disabled(s.cursor==0).accessibilityLabel("Previous move")
+ HStack(spacing:12){
+ Button{command("back")}label:{Image(systemName:"chevron.left").frame(width:48,height:48).background(Color.ink.opacity(0.06),in:Circle())}.disabled(s.cursor==0).accessibilityLabel("Previous move")
  Group{
  if let next=s.next{
- Button{command("next")}label:{Text("Play "+(s.nodes[next].ply?.san ?? "")).frame(maxWidth:.infinity)}
+ Button{command("next")}label:{Text("Play "+(s.nodes[next].ply?.san ?? "")).lineLimit(1).frame(maxWidth:.infinity)}
  }else if s.cursor==s.canonical.last && Course.all.contains(where:{$0.title==s.title}){
  Button("Practice"){practice=true}
- }else{Button("Save"){command("save")}}
+ }else if s.node.parent != nil{
+ Button("Analysis"){reviewEnabled=true;change{$0.panel=2};expanded=true}
+ }else{Button("Ask coach"){reviewEnabled=true;change{$0.panel=0};expanded=true}}
  }.buttonStyle(PaperButton()).frame(maxWidth:.infinity)
- Button{command("next")}label:{Image(systemName:"chevron.right").frame(width:44,height:50)}.disabled(s.next==nil).accessibilityLabel("Next move")
- Button{var d=s;while let i=d.next{d.jump(i)};lib.save(d)}label:{Image(systemName:"forward.end.fill").frame(width:44,height:50)}.disabled(s.next==nil).accessibilityLabel("Go to end")
- }.padding(.horizontal,10).padding(.vertical,6)
+ Button{change{$0.flipped.toggle()}}label:{Image(systemName:"arrow.triangle.2.circlepath").frame(width:48,height:48).background(Color.ink.opacity(0.06),in:Circle())}.accessibilityLabel("Flip board")
+ }.padding(.horizontal,18).padding(.vertical,8)
  }
  @ViewBuilder func panel(_ p:Position,_ reader:ScrollViewProxy)->some View{
  switch s.panel{
