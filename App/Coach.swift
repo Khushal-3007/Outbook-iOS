@@ -277,6 +277,7 @@ struct CoachView: View {
     let context: String
     let preview: ([String]) -> Void
     let command: (String) -> Void
+    let scrollTo: (String) -> Void
     @Environment(\.scenePhase) private var phase
     @StateObject private var voice = DeviceVoice()
     @AppStorage("coachDepth") private var depth = 1
@@ -432,9 +433,15 @@ struct CoachView: View {
             pending = action
             return
         }
+        asking=false
         turns.append(answer(text))
         voice.draft = ""
         save()
+        let originalContext=context
+        Task { @MainActor in
+            try? await Task.sleep(for:.milliseconds(350))
+            if context == originalContext && !asking {scrollTo("answer")}
+        }
     }
 
     private var controls: some View {
@@ -515,7 +522,7 @@ struct CoachView: View {
     private func turnView(_ turn: Discussion) -> some View {
         VStack(alignment:.leading, spacing:6) {
             Text(turn.question).font(.subheadline.bold()).foregroundStyle(Color.sage)
-            CoachReply(answer:turn.answer,moves:turn.variation,position:position,preview:preview,ask:{asking=true})
+            CoachReply(answer:turn.answer,moves:turn.variation,position:position,preview:preview,ask:{scrollTo("question");asking=true})
             HStack {
                 Spacer()
                 Button(turn.correction == nil ? "Report" : "Edit report") {
@@ -552,12 +559,12 @@ struct CoachView: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 8) {
             evidence
-            compose
+            compose.id("question")
             controls.glide(voice.playing)
             if loaded == context {
                 if !errorText.isEmpty { Text(errorText).font(.footnote).foregroundStyle(.red) }
                 if let latest = turns.last {
-                    turnView(latest)
+                    turnView(latest).id("answer")
                     if turns.count > 1 {
                         DisclosureGroup("Earlier questions (\(turns.count - 1))", isExpanded: $transcriptVisible) {
                             LazyVStack(alignment: .leading) {

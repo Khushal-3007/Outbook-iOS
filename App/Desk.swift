@@ -63,7 +63,7 @@ struct Desk:View{
  ScrollView{
  VStack(alignment:.leading,spacing:3){
  Color.clear.frame(height:0).id("top")
- panel(p)
+ panel(p,reader)
  Text(openingName(s.path.map{s.nodes[$0]})).font(.footnote).foregroundStyle(Color.captionInk)
  }.padding(.horizontal,20).padding(.bottom,22).frame(maxWidth:.infinity,alignment:.leading)
  }.onChange(of:s.cursor){reader.scrollTo("top",anchor:.top)}.onChange(of:s.panel){reader.scrollTo("top",anchor:.top)}
@@ -171,10 +171,10 @@ struct Desk:View{
  }
  }.lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal,12).padding(.vertical,6)
  }
- @ViewBuilder func panel(_ p:Position)->some View{
+ @ViewBuilder func panel(_ p:Position,_ reader:ScrollViewProxy)->some View{
  switch s.panel{
  case 0:
- CoachView(position:p,previous:s.node.parent.flatMap{Position(fen:s.nodes[$0].fen)},last:s.node.ply,note:lesson,lines:results,context:s.node.id.uuidString,preview:{preview=$0},command:command)
+ CoachView(position:p,previous:s.node.parent.flatMap{Position(fen:s.nodes[$0].fen)},last:s.node.ply,note:lesson,lines:results,context:s.node.id.uuidString,preview:{preview=$0},command:command,scrollTo:{reader.scrollTo($0,anchor:.top)})
  case 2:
  Picker("Search",selection:$preset){Text("Quick").tag(0);Text("Balanced").tag(1);Text("Deep").tag(2)}
  if stopped || token != id {Button{stopped.toggle()}label:{HStack{if !stopped{ProgressView().controlSize(.small)};Text(stopped ? "Resume analysis":"Stop search")}.frame(minHeight:34)}.buttonStyle(.bordered).glide(stopped)}
