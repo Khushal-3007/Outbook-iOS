@@ -42,11 +42,11 @@ extension Home {
                         .frame(maxWidth:.infinity,minHeight:148,alignment:.leading)
                         .background {
                             GeometryReader { g in
-                                Plate.queen.resizable().scaledToFill()
+                                Plate.queen.resizable().scaledToFill().allowsHitTesting(false)
                                     .frame(width:g.size.width,height:g.size.height).offset(y:28)
                                     .overlay(LinearGradient(colors:[cream,cream.opacity(0.95),.clear],startPoint:.leading,endPoint:UnitPoint(x:0.68,y:0.5)))
-                            }
-                        }.clipShape(RoundedRectangle(cornerRadius:18))
+                            }.allowsHitTesting(false)
+                        }.clipShape(RoundedRectangle(cornerRadius:18)).contentShape(Rectangle())
                 }
                 HStack {
                     Text("Courses").font(.system(.title2,design:.serif))
@@ -66,7 +66,7 @@ extension Home {
                                 Spacer(minLength:0)
                                 Image(systemName:"chevron.right").font(.subheadline)
                             }.padding(.vertical,15).contentShape(Rectangle())
-                        }
+                        }.accessibilityLabel(c.title)
                     }
                     Text("Draft courses · Independent teaching review pending.").font(.footnote).foregroundStyle(Color.captionInk).padding(.top,12)
                 }
