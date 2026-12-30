@@ -22,6 +22,7 @@ private struct Glide<V:Equatable>:ViewModifier {
 }
 struct Diagram:View {
  @Environment(\.accessibilityReduceMotion) private var reduce
+ @GestureState private var tracking:DragGesture.Value?
  @State private var origin=[Int:Int]()
  private func glidePieces(_ old:String,_ new:String){
  guard !reduce else{return}
@@ -46,35 +47,39 @@ struct Diagram:View {
  var drag:((String,String)->Void)?=nil
  @AppStorage("coords") var coords=true
  @AppStorage("dots") var dots=true
- @AppStorage("boardTheme") var theme=0
+ @AppStorage("boardTheme") var theme=1
  @AppStorage("letters") var letters=false
  var body:some View{
  let a=squares(fen)
  GeometryReader{ geo in
  let side=min(geo.size.width,geo.size.height)/8
+ let start=tracking?.startLocation ?? CGPoint(x:-1,y:-1)
+ let from=Int(start.y/max(side,1))*8+Int(start.x/max(side,1))
+ let moving=tracking != nil && drag != nil && start.x>=0 && start.y>=0 && start.x<8*side && start.y<8*side
  ZStack(alignment:.topLeading){
  ForEach(0..<64,id:\.self){j in
  let i=flipped ? 63-j:j
  let name=squareName(i)
  let c=a.count==64 ? a[i]:Character(".")
  let dark=(i/8+i%8)%2==1
- let base=theme==0 ? Color(red:0.55,green:0.34,blue:0.36) : theme==3 ? Color(red:0.48,green:0.58,blue:0.70) : theme==1 ? Color(red:0.39,green:0.56,blue:0.49):Color.brown
+ let base=theme==0 ? Color(red:0.55,green:0.34,blue:0.36) : theme==3 ? Color(red:0.48,green:0.58,blue:0.70) : theme==1 ? Color(red:0.39,green:0.54,blue:0.32):Color.brown
  ZStack{
  dark ? base:Color(red:0.98,green:0.92,blue:0.81)
- if last.contains(name){ Color.orange.opacity(0.42) }
+ if last.contains(name){ Color.yellow.opacity(0.46) }
  if selected==name {Rectangle().strokeBorder(.yellow,lineWidth:3)}
  if c != "." {
  Group{
  if !letters,let sprite=chessSprites[(c.isUppercase ? "light":"dark")+c.lowercased()] {
- Image(uiImage:sprite).renderingMode(.original).resizable().frame(width:side*0.87,height:side*0.87)
+ Image(uiImage:sprite).renderingMode(.original).resizable().frame(width:side*0.93,height:side*0.93)
  } else {Text(c.uppercased()).font(.system(size:side*0.55,weight:.heavy)).foregroundStyle(c.isUppercase ? .white:.black).shadow(radius:1)}
  }
  .offset(x:CGFloat((origin[i] ?? i)%8-i%8)*side*(flipped ? -1:1),y:CGFloat((origin[i] ?? i)/8-i/8)*side*(flipped ? -1:1))
- .scaleEffect(selected==name ? 1.11:1)
+ .scaleEffect(moving && j==from ? 1.15 : selected==name ? 1.08:1)
+ .offset(moving && j==from ? tracking?.translation ?? .zero : .zero)
  }
  if dots && targets.contains(name) {
  if c=="." {Circle().fill(.black.opacity(0.27)).padding(side*0.35)}
- else {Circle().strokeBorder(.orange,lineWidth:3)}
+ else {Circle().strokeBorder(.black.opacity(0.32),lineWidth:side*0.10)}
  }
  if coords && side>26 {
  if j%8==0 {Text(String(name.suffix(1))).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).padding(1)}
@@ -84,11 +89,11 @@ struct Diagram:View {
  .frame(width:side,height:side).contentShape(Rectangle())
  .accessibilityElement(children:.ignore).accessibilityLabel("\(name), \(pieceName(c))\(targets.contains(name) ? ", legal destination":"")")
  .accessibilityAction{tap?(name)}
- .zIndex(origin[i] == nil ? 0:1)
+ .zIndex(moving && j==from ? 3 : origin[i] == nil ? 0:1)
  .offset(x:CGFloat(j%8)*side,y:CGFloat(j/8)*side)
  }
  }.frame(width:side*8,height:side*8,alignment:.topLeading)
- .contentShape(Rectangle()).gesture(DragGesture(minimumDistance:0).onEnded{v in
+ .contentShape(Rectangle()).gesture(DragGesture(minimumDistance:0).updating($tracking){value,state,_ in if abs(value.translation.width)+abs(value.translation.height)>5 {state=value} }.onEnded{v in
  func index(_ pt:CGPoint)->String? {
  guard pt.x>=0,pt.y>=0,pt.x<side*8,pt.y<side*8 else{return nil}
  let i=Int(pt.x/side)+8*Int(pt.y/side)
@@ -133,7 +138,7 @@ struct InteractiveBoard:View{
  Diagram(fen:position.fen,flipped:flipped,selected:selected,targets:position.moves.filter{$0.uci.hasPrefix(selected ?? "!")}.map{String($0.uci.dropFirst(2).prefix(2))},last:last,tap:select,drag:{a,b in
  selected=nil;select(a);if selected != nil {select(b)}
  })
- if !warning.isEmpty{Text(warning).font(.caption).foregroundStyle(.secondary)}
+ .overlay(alignment:.top){if !warning.isEmpty{Text(warning).font(.subheadline).padding(8).background(Color.paper,in:RoundedRectangle(cornerRadius:10)).allowsHitTesting(false)}}
  }.onChange(of:position.fen){selected=nil;choices=[];warning=""}
  .confirmationDialog("Promote to",isPresented:Binding(get:{!choices.isEmpty},set:{if !$0{choices=[]}})){
  ForEach(choices,id:\.self){m in Button(m.san){commit(m.uci)}}

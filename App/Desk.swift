@@ -7,6 +7,13 @@ struct Desk:View{
  init(s:Study){self.s=s}
  @State private var lines=[Candidate]()
  @State private var previousMark:Node?
+ @State private var evaluations=[String:[Candidate]]()
+ @State private var grades=[String:Assessment]()
+ @State private var showAlternative=false
+ @State private var reviewEnabled=false
+ var enabled:Bool{s.originalPGN == nil || reviewEnabled}
+ func cacheKey(_ n:Node)->String{"\(n.id)-\(preset)"}
+ var grade:Assessment?{enabled ? grades[cacheKey(s.node)] : nil}
  @State private var token=""
  @State private var preview=[String]()
  @State private var edit=false
@@ -17,7 +24,7 @@ struct Desk:View{
  @State private var stopped=false
  @AppStorage("preset") var preset=0
  @Environment(\.scenePhase) var phase
- var id:String{"\(s.node.id)-\(preset)-\(stopped)-\(phase)"}
+ var id:String{"\(s.node.id)-\(preset)-\(stopped)-\(phase)-\(enabled)"}
  var results:[Candidate]{token==id ? lines:[]}
  func change(_ body:(inout Study)->Void){var copy=s;body(&copy);lib.save(copy)}
  func go(_ i:Int){change{$0.jump(i)}}
@@ -39,22 +46,30 @@ struct Desk:View{
  NavigationStack{
  GeometryReader{geo in
  if let p=Position(fen:s.node.fen){
- let boardSize=max(1,min(geo.size.width-40,geo.size.height*0.48))
+ let boardSize=max(1,min(geo.size.width-44,geo.size.height*0.485))
+ let reading=Reading(p,results,draw:s.repetitions>=5)
  VStack(spacing:0){
  HStack(spacing:8){
- Circle().fill(p.white ? Color.white:Color.black).overlay(Circle().stroke(.gray,lineWidth:1)).frame(width:13,height:13)
- Text(p.white ? "White to move":"Black to move").font(.system(.title3,design:.serif)).foregroundStyle(Color.ink)
- if !p.state.isEmpty{Text(p.state).font(.caption.bold())}
- Spacer()
- if let i=s.canonical.firstIndex(of:s.cursor),s.checkpoint==nil{Text("\(i) / \(s.canonical.count-1)").monospacedDigit().foregroundStyle(Color.captionInk)}
+ if enabled{
+ Text(reading?.text ?? "—").font(.subheadline.bold().monospacedDigit()).foregroundStyle(Color.ink)
+ .padding(.horizontal,8).frame(height:28).background(.white,in:Capsule())
+ }else{Button("Evaluate"){reviewEnabled=true}.font(.subheadline.bold())}
+ Text(p.terminal ? p.state : (p.white ? "White to move":"Black to move")).font(.subheadline.weight(.medium))
+ Spacer(minLength:1)
+ if let grade{grade.badge}
+ else if token != id && enabled && !stopped && !p.terminal && s.repetitions<5{ProgressView().controlSize(.small)}
  Button{change{$0.flipped.toggle()}}label:{Image(systemName:"arrow.triangle.2.circlepath").frame(width:44,height:44)}.accessibilityLabel("Flip board")
- }.padding(.leading,20).padding(.trailing,9)
+ }.lineLimit(1).minimumScaleFactor(0.7).padding(.leading,12).padding(.trailing,4)
  if s.repetitions>=5 {Text("Draw by fivefold repetition")}
  else if s.repetitions>=3 || (Int(p.fen.components(separatedBy:" ")[4]) ?? 0)>=100 {Text("Draw claim available")}
+ HStack(spacing:8){
+ if enabled{ScoreRail(reading:reading,flipped:s.flipped).frame(height:boardSize)}
  Group{
  if p.terminal || s.repetitions>=5 {Diagram(fen:p.fen,flipped:s.flipped)}
  else {InteractiveBoard(position:p,flipped:s.flipped,last:s.node.ply?.uci ?? ""){m in change{_=$0.add(m)}}}
  }.frame(width:boardSize,height:boardSize).boardFinish()
+ }
+ moveStrip
  panelTabs
  if s.checkpoint != nil {
  Button{command("return")}label:{Label("Return to lesson",systemImage:"arrow.uturn.backward").font(.subheadline.bold()).frame(maxWidth:.infinity,minHeight:44).background(Color.sage.opacity(0.12),in:Capsule())}.padding(.horizontal)
@@ -65,19 +80,35 @@ struct Desk:View{
  Color.clear.frame(height:0).id("top")
  panel(p,reader)
  Text(openingName(s.path.map{s.nodes[$0]})).font(.footnote).foregroundStyle(Color.captionInk)
- }.padding(.horizontal,20).padding(.bottom,22).frame(maxWidth:.infinity,alignment:.leading)
+ }.padding(.horizontal,14).padding(.bottom,22).frame(maxWidth:.infinity,alignment:.leading)
  }.onChange(of:s.cursor){reader.scrollTo("top",anchor:.top)}.onChange(of:s.panel){reader.scrollTo("top",anchor:.top)}
- }.glide(s.panel)
+ }.background(Color.paper,in:RoundedRectangle(cornerRadius:18)).padding(.horizontal,10).glide(s.panel)
  Divider().padding(.horizontal,20)
  controls(p)
 
 
  }
  .task(id:id){
- guard phase == .active,!stopped,s.repetitions<5 else{return}
+ guard phase == .active,!stopped,enabled else{return}
  let key=id
- let answer=await Searcher.shared.run(root:s.nodes[0].fen,path:s.path.compactMap{s.nodes[$0].ply?.uci},at:p,preset:preset)
- if !Task.isCancelled{lines=answer;token=key}
+ let path=s.path.compactMap{s.nodes[$0].ply?.uci}
+ let current=cacheKey(s.node)
+ var answer=evaluations[current] ?? []
+ if answer.isEmpty && !p.terminal && s.repetitions<5{
+ answer=await Searcher.shared.run(root:s.nodes[0].fen,path:path,at:p,preset:preset)
+ }
+ guard !Task.isCancelled else{return}
+ lines=answer;token=key
+ if evaluations.count>=96 {evaluations.removeAll()}
+ evaluations[current]=answer
+ guard let parent=s.node.parent,let ply=s.node.ply,let before=Position(fen:s.nodes[parent].fen),let reading=Reading(p,answer,draw:s.repetitions>=5) else{return}
+ let previous=cacheKey(s.nodes[parent])
+ var prior=evaluations[previous] ?? []
+ if prior.isEmpty {prior=await Searcher.shared.run(root:s.nodes[0].fen,path:Array(path.dropLast()),at:before,preset:0)}
+ guard !Task.isCancelled else{return}
+ if preset==0{evaluations[previous]=prior}
+ let opening=openingName(s.path.map{s.nodes[$0]})
+ grades[current]=Assessment.grade(before,ply,p,prior,reading,book:opening.hasPrefix("Exact") || opening.hasPrefix("Position match"))
  }.onChange(of:id){ob_stop()}.onDisappear{ob_stop()}
  }
  }.scrollDismissesKeyboard(.interactively).background{Folio()}.navigationTitle(s.title)
@@ -118,6 +149,18 @@ struct Desk:View{
  Button("Save"){previousMark=s.node;change{$0.nodes[s.cursor].saved=true;$0.nodes[s.cursor].label=label;$0.nodes[s.cursor].note=note}}
  Button("Cancel",role:.cancel){}
  }
+ .sheet(isPresented:$showAlternative){
+ if let i=s.node.parent,let line=grade?.best {
+ var draft:Study {var d=s;d.jump(i);for move in line.uci.prefix(6){if !d.add(move){break}};return d}
+ VStack(spacing:16){
+ Text("Engine line").font(.system(.title,design:.serif))
+ Diagram(fen:draft.node.fen,flipped:s.flipped)
+ Text(line.san.prefix(6).joined(separator:"  ")).font(.headline)
+ Button("Explore line"){lib.save(draft);showAlternative=false}.buttonStyle(PaperButton())
+ Button("Close"){showAlternative=false}
+ }.padding().background{Folio()}
+ }
+ }
  .sheet(isPresented:$practice){NavigationStack{TrainingView(course:s.title).toolbar{ToolbarItem(placement:.cancellationAction){Button("Done"){practice=false}}}}}
  .sheet(isPresented:Binding(get:{!preview.isEmpty},set:{if !$0{preview=[]}})){
  var draft:Study {var d=s;for m in preview{if !d.add(m){break}};return d}
@@ -131,6 +174,19 @@ struct Desk:View{
  guard let k=n.parent,let m=n.ply else{return "Start"}
  let parts=s.nodes[k].fen.split(separator:" ")
  return String(parts[5])+(parts[1]=="w" ? ". ":"… ")+m.san
+ }
+ var moveStrip:some View{
+ let route=s.checkpoint==nil && !s.canonical.isEmpty ? s.canonical:s.path
+ let start=max(0,min((route.firstIndex(of:s.cursor) ?? 0)-2,route.count-4))
+ return HStack(spacing:4){
+ ForEach(Array(route.dropFirst(start).prefix(4)),id:\.self){i in
+ Button{go(i)}label:{
+ Text(moveLabel(i)).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.65)
+ .frame(maxWidth:.infinity,minHeight:34).foregroundStyle(i==s.cursor ? Color.paper:Color.ink)
+ .background(i==s.cursor ? Color.ink:Color.clear,in:RoundedRectangle(cornerRadius:9))
+ }.accessibilityAddTraits(i==s.cursor ? .isSelected:[])
+ }
+ }.padding(.horizontal,12).frame(height:44)
  }
  var timeline:some View{
  let path=s.checkpoint==nil && !s.canonical.isEmpty ? s.canonical:s.path
@@ -174,10 +230,21 @@ struct Desk:View{
  @ViewBuilder func panel(_ p:Position,_ reader:ScrollViewProxy)->some View{
  switch s.panel{
  case 0:
+ if let grade,let parent=s.node.parent{
+ VStack(alignment:.leading,spacing:6){
+ HStack{Text(grade.move).font(.system(.title2,design:.serif));grade.badge;Spacer()
+ Button("Retry"){go(parent)}.buttonStyle(.bordered)}
+ Text(grade.reason).font(.subheadline)
+ Button("See engine line"){showAlternative=true}.frame(minHeight:44)
+ Divider()
+ }
+ }
  CoachView(position:p,previous:s.node.parent.flatMap{Position(fen:s.nodes[$0].fen)},last:s.node.ply,note:lesson,lines:results,context:s.node.id.uuidString,preview:{preview=$0},command:command,scrollTo:{reader.scrollTo($0,anchor:.top)})
  case 2:
+ if !enabled {Button("Evaluate position"){reviewEnabled=true}.buttonStyle(PaperButton())}
+ Text("Outbook estimates · Grades compare engine scores before and after a move. They can change with search depth.").font(.footnote).foregroundStyle(Color.captionInk)
  Picker("Search",selection:$preset){Text("Quick").tag(0);Text("Balanced").tag(1);Text("Deep").tag(2)}
- if stopped || token != id {Button{stopped.toggle()}label:{HStack{if !stopped{ProgressView().controlSize(.small)};Text(stopped ? "Resume analysis":"Stop search")}.frame(minHeight:34)}.buttonStyle(.bordered).glide(stopped)}
+ if enabled && (stopped || token != id) {Button{stopped.toggle()}label:{HStack{if !stopped{ProgressView().controlSize(.small)};Text(stopped ? "Resume analysis":"Stop search")}.frame(minHeight:34)}.buttonStyle(.bordered).glide(stopped)}
  Text("Stockfish · Positive scores favor White. Tap a line to preview it.").font(.footnote).foregroundStyle(Color.captionInk)
  if results.isEmpty && !stopped && token==id{Text("No verified line")}
  ForEach(results.indices,id:\.self){i in
@@ -198,6 +265,7 @@ struct Desk:View{
  }.frame(maxWidth:.infinity,minHeight:44,alignment:.leading).contentShape(Rectangle())
  }
  Spacer()
+ if enabled,let g=grades[cacheKey(n)]{g.badge}
  if i==s.cursor{Image(systemName:"checkmark.circle.fill").accessibilityLabel("Current position")}
  if s.panel==3 && i != s.cursor{Button("Compare"){comparison=i}.frame(minHeight:44)}
  }.frame(minHeight:44)

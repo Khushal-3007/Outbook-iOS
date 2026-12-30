@@ -167,7 +167,12 @@ private struct PracticeRound: View {
                         Button("Flip",systemImage:"arrow.triangle.2.circlepath") { flipped.toggle() }.labelStyle(.iconOnly).frame(width:44,height:44)
                     }
                     Text(item.prompt).font(.system(.title3,design:.serif)).fixedSize(horizontal:false,vertical:true).padding(.bottom,4)
-                    if let result { feedback(result) }
+                    if let result {
+                        feedback(result)
+                        if let played=pos.moves.first(where:{$0.san==result.move}),let reached=pos.play(played.uci){
+                            DrillVerdict(before:pos,played:played,after:reached).id(result.id)
+                        }
+                    }
                     if result != nil || hints == 6 {
                         Diagram(fen:after.fen,flipped:flipped != item.black,last:key.uci)
                             .accessibilityLabel("After \(item.answer)")
