@@ -1,0 +1,1 @@
+Thesys OpenUI https://github.com/thesysdev/openui commit bc6ce32001122192aefd327786685fc941cc9ad5 packages/swift-lang/Sources/OpenUILang (MIT). Built as a local static library for Xcode 26. See Resources/OpenUI-License.txt.

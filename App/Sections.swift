@@ -61,7 +61,7 @@ extension Home {
                                 Text(String(format:"%02d",number+1)).font(.system(.title3,design:.serif).italic()).foregroundStyle(Color.captionInk)
                                 VStack(alignment:.leading,spacing:5) {
                                     Text(c.title).font(.system(.title3,design:.serif))
-                                    Text(c.line).font(.subheadline).foregroundStyle(Color.captionInk).lineLimit(1)
+                                    Text(c.line.split(separator:" ").prefix(4).joined(separator:" ")).font(.subheadline).foregroundStyle(Color.captionInk)
                                 }
                                 Spacer(minLength:0)
                                 Image(systemName:"chevron.right").font(.subheadline)
@@ -172,7 +172,7 @@ extension Home {
                         .overlay(Circle().stroke(Color.ink.opacity(0.16))).accessibilityHidden(true)
                     VStack(alignment:.leading,spacing:5){
                         IndexTitle(playerName.isEmpty ? "My profile" : playerName)
-                        NavigationLink("Profile & settings  ↗"){preferences}.font(.subheadline.weight(.medium))
+                        Text("Profile & settings  ↗").font(.subheadline.weight(.medium))
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
                 }

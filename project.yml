@@ -6,6 +6,9 @@ targets:
   Outbook:
     platform: iOS
     type: application
+    dependencies:
+      - target: OpenUILang
+        embed: false
     sources:
       - App
       - Native
@@ -34,3 +37,13 @@ targets:
 
 
 
+
+  OpenUILang:
+    type: library.static
+    platform: iOS
+    sources: [Vendor/OpenUILang]
+    settings:
+      base:
+        DEFINES_MODULE: YES
+        SWIFT_VERSION: "5.0"
+        SKIP_INSTALL: YES

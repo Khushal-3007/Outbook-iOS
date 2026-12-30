@@ -192,7 +192,7 @@ private struct PracticeRound: View {
                                 }
                             }
                         }
-                        if hints > 0 { Text(hint(key.uci)).foregroundStyle(.secondary) }
+                        if hints > 0 { Text(hint(key.uci)).foregroundStyle(Color.captionInk) }
                         HStack {
                             Button(hints == 6 ? "Shown" : hints == 4 ? "Reveal answer" : hints == 5 ? "Show move" : "Hint \(hints+1) of 6") {
                                 hints += 1
@@ -202,7 +202,7 @@ private struct PracticeRound: View {
                                 result = log.record(item,move:move,reason:reason,hints:hints,started:start,exposed:exposed)
                             }.disabled(move.isEmpty || (!choices.isEmpty && reason.isEmpty)).buttonStyle(PaperButton())
                         }.controlSize(.large)
-                        Text(move.isEmpty ? "Tap a piece and its destination to select your move." : "Change your move before submitting. Hints count as assisted.").font(.footnote).foregroundStyle(.secondary)
+                        Text(move.isEmpty ? "Tap a piece and its destination to select your move." : "Change your move before submitting. Hints count as assisted.").font(.footnote).foregroundStyle(Color.captionInk)
                     }
                     if let error = log.error { Text(error).foregroundStyle(.red) }
                 }.padding(16).glide(move).glide(hints).glide(result?.id)
@@ -294,7 +294,7 @@ struct TrainingView: View {
                         }
                     }
                     Section {
-                        Label("Select a move, then tap Submit.",systemImage:"hand.tap").font(.subheadline).foregroundStyle(.secondary)
+                        Label("Select a move, then tap Submit.",systemImage:"hand.tap").font(.subheadline).foregroundStyle(Color.captionInk)
                     } footer: {
                         Text(pool.isEmpty ? "No position for this side. Select Either to continue." : "\(pool.count) available · Due positions first, then new examples. Draft course material.")
                     }
@@ -375,12 +375,11 @@ struct ReviewView: View {
                             VStack(alignment:.leading,spacing:4) {
                                 Text(entry.item.course).font(.headline)
                                 Text("\(entry.item.skill) · \(entry.outcome)").font(.subheadline)
-                                Text(log.deadline(entry),style:.relative).font(.caption).foregroundStyle(.secondary)
+                                Text(log.deadline(entry),style:.relative).font(.caption).foregroundStyle(Color.captionInk)
                             }
                         }
-                    }.swipeActions {
-                        if due { Button("Tomorrow") { log.snooze(entry) }.tint(Color.sage) }
                     }
+                    if due { Button("Review tomorrow") { log.snooze(entry) }.buttonStyle(.bordered).accessibilityLabel("Review "+entry.item.course+" tomorrow") }
                 }
             }
         }
@@ -403,9 +402,9 @@ struct MetricsView: View {
                 summary("Assisted",true)
                 let scored = records.filter { $0.scored }
                 if scored.count < 5 || Set(scored.map(\.session)).count < 2 {
-                    Text("Insufficient evidence. Gather five scored attempts over at least two sessions.").foregroundStyle(.secondary)
+                    Text("Insufficient evidence. Gather five scored attempts over at least two sessions.").foregroundStyle(Color.captionInk)
                 } else {
-                    Text("\(scored.count) scored attempts across \(Set(scored.map(\.session)).count) sessions.").foregroundStyle(.secondary)
+                    Text("\(scored.count) scored attempts across \(Set(scored.map(\.session)).count) sessions.").foregroundStyle(Color.captionInk)
                 }
             } header: { Text("Correct / scored") }
               footer: { Text("Unverified alternatives and exposures are excluded. Hints and retries within ten minutes are assisted.") }
@@ -418,7 +417,7 @@ struct MetricsView: View {
                 }
             }
             Section("Practice history") {
-                if records.isEmpty { Text("No attempts yet").foregroundStyle(.secondary) }
+                if records.isEmpty { Text("No attempts yet").foregroundStyle(Color.captionInk) }
                 ForEach(Array(records.reversed())) { entry in
                     DisclosureGroup {
                         Text(entry.item.prompt)
@@ -431,7 +430,7 @@ struct MetricsView: View {
                         VStack(alignment:.leading,spacing:3) {
                             Text(entry.item.course).font(.headline)
                             Text("\(entry.item.skill) · \(entry.outcome) · \(entry.assisted ? "Assisted":"Independent")").font(.subheadline)
-                            Text(entry.date.formatted()).font(.caption).foregroundStyle(.secondary)
+                            Text(entry.date.formatted()).font(.caption).foregroundStyle(Color.captionInk)
                         }
                     }
                 }
@@ -464,7 +463,7 @@ struct DrillIndex:View {
         Section("Tactics & fundamentals") {
             Unroll(text:$query,hint:"Search tactics and drills")
             let matches=Drill.checks.filter { query.isEmpty || ($0.course+" "+$0.prompt+" "+$0.feedback).localizedStandardContains(query) }
-            if matches.isEmpty {Text("No drill found. Try mate, capture or castling.").foregroundStyle(.secondary)}
+            if matches.isEmpty {Text("No drill found. Try mate, capture or castling.").foregroundStyle(Color.captionInk)}
             ForEach(matches){item in
                 NavigationLink{ RetryRound(item:item).folio() }label:{
                     ActionRow(item.course,item.prompt,"scope",true)

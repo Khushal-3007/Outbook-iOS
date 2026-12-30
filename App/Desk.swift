@@ -46,7 +46,7 @@ struct Desk:View{
  Text(p.white ? "White to move":"Black to move").font(.system(.title3,design:.serif)).foregroundStyle(Color.ink)
  if !p.state.isEmpty{Text(p.state).font(.caption.bold())}
  Spacer()
- if let i=s.canonical.firstIndex(of:s.cursor),s.checkpoint==nil{Text("\(i) / \(s.canonical.count-1)").monospacedDigit().foregroundStyle(.secondary)}
+ if let i=s.canonical.firstIndex(of:s.cursor),s.checkpoint==nil{Text("\(i) / \(s.canonical.count-1)").monospacedDigit().foregroundStyle(Color.captionInk)}
  Button{change{$0.flipped.toggle()}}label:{Image(systemName:"arrow.triangle.2.circlepath").frame(width:44,height:44)}.accessibilityLabel("Flip board")
  }.padding(.leading,20).padding(.trailing,9)
  if s.repetitions>=5 {Text("Draw by fivefold repetition")}
@@ -54,7 +54,7 @@ struct Desk:View{
  Group{
  if p.terminal || s.repetitions>=5 {Diagram(fen:p.fen,flipped:s.flipped)}
  else {InteractiveBoard(position:p,flipped:s.flipped,last:s.node.ply?.uci ?? ""){m in change{_=$0.add(m)}}}
- }.frame(width:boardSize).boardFinish()
+ }.frame(width:boardSize,height:boardSize).boardFinish()
  panelTabs
  if s.checkpoint != nil {
  Button{command("return")}label:{Label("Return to lesson",systemImage:"arrow.uturn.backward").font(.subheadline.bold()).frame(maxWidth:.infinity,minHeight:44).background(Color.sage.opacity(0.12),in:Capsule())}.padding(.horizontal)
@@ -64,7 +64,7 @@ struct Desk:View{
  VStack(alignment:.leading,spacing:3){
  Color.clear.frame(height:0).id("top")
  panel(p)
- Text(openingName(s.path.map{s.nodes[$0]})).font(.footnote).foregroundStyle(.secondary)
+ Text(openingName(s.path.map{s.nodes[$0]})).font(.footnote).foregroundStyle(Color.captionInk)
  }.padding(.horizontal,20).padding(.bottom,22).frame(maxWidth:.infinity,alignment:.leading)
  }.onChange(of:s.cursor){reader.scrollTo("top",anchor:.top)}.onChange(of:s.panel){reader.scrollTo("top",anchor:.top)}
  }.glide(s.panel)
@@ -178,14 +178,14 @@ struct Desk:View{
  case 2:
  Picker("Search",selection:$preset){Text("Quick").tag(0);Text("Balanced").tag(1);Text("Deep").tag(2)}
  if stopped || token != id {Button{stopped.toggle()}label:{HStack{if !stopped{ProgressView().controlSize(.small)};Text(stopped ? "Resume analysis":"Stop search")}.frame(minHeight:34)}.buttonStyle(.bordered).glide(stopped)}
- Text("Stockfish · Positive scores favor White. Tap a line to preview it.").font(.footnote).foregroundStyle(.secondary)
+ Text("Stockfish · Positive scores favor White. Tap a line to preview it.").font(.footnote).foregroundStyle(Color.captionInk)
  if results.isEmpty && !stopped && token==id{Text("No verified line")}
  ForEach(results.indices,id:\.self){i in
  let c=results[i]
  Button("\(c.score)  ·  Depth \(c.depth)   "+c.san.joined(separator:" ")){preview=c.uci}.multilineTextAlignment(.leading)
  }
  default:
- if s.panel==3 && s.nodes.count==1{Text("Play a move, go back, then try another reply to create a variation.").foregroundStyle(.secondary)}
+ if s.panel==3 && s.nodes.count==1{Text("Play a move, go back, then try another reply to create a variation.").foregroundStyle(Color.captionInk)}
  if let i=comparison{HStack{Diagram(fen:s.node.fen,flipped:s.flipped);Diagram(fen:s.nodes[i].fen,flipped:s.flipped)};Button("Close comparison"){comparison=nil}}
  LazyVStack(alignment:.leading){
  ForEach(s.panel==1 ? s.path:Array(s.nodes.indices),id:\.self){i in
@@ -194,7 +194,7 @@ struct Desk:View{
  Button{go(i)}label:{
  VStack(alignment:.leading,spacing:3){
  Text(moveLabel(i)+"  "+n.label).bold()
- if s.panel==3,let parent=n.parent{Text("After "+moveLabel(parent)).font(.caption).foregroundStyle(.secondary)}
+ if s.panel==3,let parent=n.parent{Text("After "+moveLabel(parent)).font(.caption).foregroundStyle(Color.captionInk)}
  }.frame(maxWidth:.infinity,minHeight:44,alignment:.leading).contentShape(Rectangle())
  }
  Spacer()

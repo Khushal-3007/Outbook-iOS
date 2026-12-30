@@ -282,6 +282,7 @@ struct CoachView: View {
     @AppStorage("coachDepth") private var depth = 1
     @AppStorage("coachSpeed") private var speed = 0.47
     @State private var turns = [Discussion]()
+    @FocusState private var asking:Bool
     @State private var pending = ""
     @State private var reportID: UUID?
     @State private var correction = ""
@@ -480,7 +481,7 @@ struct CoachView: View {
                 Text(voice.status).font(.footnote).foregroundStyle(voice.recording ? Color.red : Color.secondary)
             }
             HStack(spacing:4) {
-                TextField("Ask about this position", text: $voice.draft, axis: .vertical)
+                TextField("Ask about this position", text: $voice.draft, prompt:Text("Ask about this position").foregroundColor(.captionInk), axis: .vertical).focused($asking)
                     .textFieldStyle(.roundedBorder)
                     .lineLimit(1...5)
                     .disabled(voice.recording)
@@ -514,11 +515,8 @@ struct CoachView: View {
     private func turnView(_ turn: Discussion) -> some View {
         VStack(alignment:.leading, spacing:6) {
             Text(turn.question).font(.subheadline.bold()).foregroundStyle(Color.sage)
-            Text(turn.answer).textSelection(.enabled)
+            CoachReply(answer:turn.answer,moves:turn.variation,position:position,preview:preview,ask:{asking=true})
             HStack {
-                if !turn.variation.isEmpty {
-                    Button("Preview line") { preview(turn.variation) }
-                }
                 Spacer()
                 Button(turn.correction == nil ? "Report" : "Edit report") {
                     correction = turn.correction ?? ""

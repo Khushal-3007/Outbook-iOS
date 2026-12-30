@@ -104,7 +104,7 @@ struct EditorView: View {
                     Button("Clear board",role:.destructive){blank=true;replacing=true}
                 }
             }.buttonStyle(.borderless)
-            Text("Choose a piece below, then tap a square. Drag to move a piece.").font(.footnote).foregroundStyle(.secondary)
+            Text("Choose a piece below, then tap a square. Drag to move a piece.").font(.footnote).foregroundStyle(Color.captionInk)
             Diagram(fen: draft.fen, flipped: flipped, tap: { name in
                 if let i = square(name) { draft.place(tool, at: i) }
             }, drag: { from, to in
@@ -215,7 +215,7 @@ struct EditorView: View {
                     }.buttonStyle(PaperButton()).disabled(draft.problem != nil || !input.isEmpty)
                     if !input.isEmpty { Text("Load or clear the pasted FEN first.").font(.caption) }
                 }
-            }.padding(10).frame(maxWidth:.infinity).background(Color.paper.opacity(0.97))
+            }.padding(10).frame(maxWidth:.infinity).background(Color.paper)
         }
         .confirmationDialog("Replace this draft?", isPresented: $replacing, titleVisibility: .visible) {
             Button(blank ? "Clear board" : "Reset to start", role: .destructive) {
