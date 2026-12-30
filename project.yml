@@ -47,3 +47,4 @@ targets:
         DEFINES_MODULE: YES
         SWIFT_VERSION: "5.0"
         SKIP_INSTALL: YES
+        OTHER_SWIFT_FLAGS: "-package-name OpenUILang"
