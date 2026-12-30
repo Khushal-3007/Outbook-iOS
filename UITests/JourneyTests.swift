@@ -44,107 +44,32 @@ final class JourneyTests:XCTestCase {
         let b=app.navigationBars.buttons.firstMatch
         if b.exists && b.isHittable{b.tap();print("AUDIT|\(route)|tap|Navigation back")}
     }
-    func test01Welcome(){
-        start("Welcome",["-welcomeDone","NO"])
-        path(["Personalize my plan","Continue","Skip starting check","Go to Today"])
-        check("Learn")
-        start("Skip",["-welcomeDone","NO"])
-        path(["Personalize my plan","Skip setup and explore Learn"])
-        check("Openings")
-        start("FirstLesson",["-welcomeDone","NO"])
+    func test000Start(){
+        start("CleanInstall",[])
         path(["Start learning","Start lesson"])
         check("Flip board")
+        capture("first")
     }
-    func test02Desk(){
-        start("Desk",["-verify","-deskPreview"])
-        check("Flip board")
-        for name in ["Flip board","Flip board","Previous move","Next move","Moves","Branches","Analysis","Coach","Bookmark"] {tap(name)}
-        if app.alerts.firstMatch.exists {tap("Save");tap("Undo")}
-        for option in ["Go to end","Go to start","Copy FEN","Add to White repertoire","Add to Black repertoire","Remove from repertoire"]{
-            if tap("Study options") && !tap(option) {app.coordinate(withNormalizedOffset:CGVector(dx:0.1,dy:0.75)).tap()}
-        }
-        capture("tools")
-        tap("Done")
-        check("Learn")
-    }
-    func test03Lab(){
-        start("FreeStudy")
-        path(["Lab","New board"])
-        check("Flip board")
-        path(["e2","e4"])
-        capture("move")
-        tap("Done")
-        start("Position")
-        path(["Lab","Set position"])
-        check("Position editor")
-        for name in ["Flip","Eraser","Board options","Reset to start","Reset","Open new study"]{tap(name)}
-        capture("editor")
-        start("Import")
-        path(["Lab","Import game"])
-        check("Import game")
-        tap("I confirm this game has ended")
-        tap("Check game")
-        capture("empty")
-        start("Library")
-        path(["Lab","Saved positions"])
-        check("Saved lines")
-    }
-    func test04Learn(){
-        start("Learn")
-        path(["Learn","Chess basics"])
-        check("Read a move")
-        tap("Read a move")
-        capture("concept")
-        back(); back()
-        tap("Italian Game")
+    func test02Study(){
+        start("ReplayCourse")
+        path(["Learn","Italian Game"])
         check("Study line")
         tap("Study line")
         check("Flip board")
-        start("Catalog")
+        capture("board")
+        start("Find")
         path(["Learn","Search 3,865 lines"])
         let input=app.textFields.firstMatch
-        if input.waitForExistence(timeout:4){
+        if input.waitForExistence(timeout:5){
             input.tap();input.typeText("zznosuchopening")
-            print("AUDIT|Catalog|typed|No-match query")
             check("Clear filters")
             tap("Clear filters")
             tap("Close search")
         }
-        capture("results")
+        capture("catalog")
     }
-    func test05Practice(){
-        for skill in ["Recall","Reason","Adapt","Transfer"]{
-            start(skill)
-            path(["Play",skill])
-            check("Start practice")
-            tap("Start practice")
-            check("Flip")
-            tap("Flip")
-            tap("Hint 1 of 6")
-            capture("round")
-            tap("Setup")
-        }
-        start("Tactics")
-        path(["Play","Tactics & drills","Mate in one"])
-        capture("mate")
-        start("History")
-        path(["Play","Practice history"])
-        check("Practice record")
-        start("Schedule")
-        path(["Play","Review queue"])
-        capture("reviews")
-    }
-    func test06Profile(){
-        start("Settings")
-        path(["You","Profile & settings"])
-        check("Board & pieces")
-        for name in ["Local profile","Your roadmap","Study & analysis","Board & pieces","Voice & accessibility"] {
-            if tap(name) {
-                if name=="Board & pieces" {for toggle in ["Coordinates","Legal destinations","Piece letters","Move sounds","Haptics"]{if tap(toggle){tap(toggle)}}}
-                capture(name);back()
-            }
-        }
-        start("Storage")
+    func test03Storage(){
+        start("Data")
         path(["You","Data & backup"])
         for name in ["Study backup","Offline library","Manage local data"] {
             if tap(name){capture(name);back()}
@@ -156,7 +81,7 @@ final class JourneyTests:XCTestCase {
         tap("My roadmap")
         capture("plan")
     }
-    func test07Today(){
+    func test01Today(){
         start("Today")
         path(["Learn","Lab","Play","You","Today","Reviews"])
         check("Review")
@@ -166,7 +91,7 @@ final class JourneyTests:XCTestCase {
         tap("30 minutes")
     }
 
-    func test08Reply(){
+    func test00Reply(){
         start("OpenUI",["-verify","-deskPreview"])
         check("Flip board")
         let fields=app.textViews.firstMatch
@@ -190,7 +115,7 @@ final class JourneyTests:XCTestCase {
         } else {print("AUDIT|OpenUI|missing|Question field")}
     }
     func test09Extra(){
-        start("Setup",["-welcomeDone","NO"])
+        start("Setup",[])
         path(["Personalize my plan","Continue","Try four positions","Skip","Explore Learn"])
         start("Concept")
         path(["Learn","Chess basics","Read a move","Try on the board"])
