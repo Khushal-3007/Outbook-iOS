@@ -223,6 +223,7 @@ extension Study {
 }
 
 struct ImportView: View {
+    var existingAction:((UUID)->Void)? = nil
     let open: (Study) -> Void
     @EnvironmentObject private var library: Library
     @State private var text = ""
@@ -306,7 +307,7 @@ struct ImportView: View {
             LabeledContent("Variation moves", value:String(game.study.nodes.count - game.study.canonical.count))
             if let existing = duplicate(game) {
                 Text("This PGN is already in your library.").foregroundStyle(.secondary)
-                Button("Resume saved review") { library.active = existing.id }
+                Button("Resume saved review") { if let existingAction {existingAction(existing.id)} else {library.active = existing.id} }
             } else {
                 Picker("I played", selection:$side) {
                     Text("Choose").tag("")

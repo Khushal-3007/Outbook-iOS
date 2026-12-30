@@ -176,7 +176,7 @@ private func attachMic(_ input: AVAudioInputNode, request: SFSpeechAudioBufferRe
     }
 }
 
-private struct Map64 {
+struct Map64 {
     var cells = [Int: Character]()
     let files = Array("abcdefgh")
     init(_ position: Position) {
@@ -275,6 +275,7 @@ struct CoachView: View {
     let note: String
     let lines: [Candidate]
     let context: String
+    var opening: String = ""
     let preview: ([String]) -> Void
     let command: (String) -> Void
     let scrollTo: (String) -> Void
@@ -331,7 +332,13 @@ struct CoachView: View {
     private func explain(_ level: Int) -> String {
         var facts = note.isEmpty ? [quick] : [note]
         if position.terminal { return quick }
-        if !note.isEmpty && level>1 { facts.append(quick) }
+        if let lesson=Teaching.lesson(position,opening:opening),
+           let coach=Teaching.teaching(lesson,on:position,compare:level >= 3) {
+            if level == 1 {return coach.text}
+            if level == 2 {return coach.text+"\n\n"+quick}
+            if level == 3 {return coach.text}
+            facts=[coach.text]
+        } else if !note.isEmpty && level>1 { facts.append(quick) }
         if level >= 2 {
             let forcing = position.moves.filter { $0.san.contains("x") || $0.san.contains("+") || $0.san.contains("#") }
             facts.append("\(position.moves.count) legal moves. " + (forcing.isEmpty ? "No immediate checks or captures." : "Checks or captures include " + forcing.prefix(5).map(\.san).joined(separator:", ") + "."))
@@ -367,11 +374,19 @@ struct CoachView: View {
         }
         let tokens = text.split(whereSeparator: { $0.isWhitespace || "?!.,;".contains($0) }).map(String.init)
         if position.terminal { return reply(quick) }
+        let lesson=Teaching.lesson(position,opening:opening,question:text)
+        let wantsThreat=["hint","threat","danger","hanging","watch out"].contains(where:{text.contains($0)})
+        if wantsThreat, let tip=Teaching.threat(position,last:last,lines:lines) {
+            return reply(tip.text,tip.path)
+        }
         let asksAboutSquare = ["attack","defend","cover"].contains(where: { text.contains($0) })
         if !asksAboutSquare, let move = position.moves.first(where: { m in
             let san = m.san.lowercased().trimmingCharacters(in: CharacterSet(charactersIn:"+#"))
             return tokens.contains(m.uci) || tokens.contains(san)
         }), let after = position.play(move.uci) {
+            if let lesson, let tip=Teaching.teaching(lesson,on:position,move:move,compare:true) {
+                return reply(tip.text,tip.path)
+            }
             let line = lines.first { $0.uci.first == move.uci }
             var response = "Legal here. " + Map64(after).description(move)
             if let line {
@@ -393,6 +408,28 @@ struct CoachView: View {
                 return reply("Pieces covering \(map.square(square)) include \(names.joined(separator:", ")). Pinned pieces also count here.")
             }
         }
+        if let lesson, !text.contains("engine") && !text.contains("stockfish") {
+            let named=lesson.choices.first { option in
+                guard let first=option.line.split(separator:" ").first else {return false}
+                switch String(first) {
+                case "dxc4":return text.contains("accept") || text.contains("take the pawn") || text.contains("capture") || text.contains("take on c4")
+                case "c6":return text.contains("slav")
+                case "e5":return text.contains("albin")
+                default:return false
+                }
+            }
+            let san=named.flatMap { $0.line.split(separator:" ").first.map(String.init) }
+            let chosen=position.moves.first{$0.san==san}
+            let previousMove=last.map{tokens.contains($0.san.lowercased())} ?? false
+            let asks=["why","plan","idea","purpose","instead","alternative","what now","what next","what should","gambit","explain","how","best","play","threat","hint","accept","decline"]
+            if named != nil || previousMove || asks.contains(where:{text.contains($0)}) {
+                let unknown=tokens.contains{ $0.range(of:#"^[knbrq]?[a-h]?x?[a-h][1-8]$"#,options:.regularExpression) != nil }
+                if (!unknown || previousMove || named != nil),let tip=Teaching.teaching(lesson,on:position,move:chosen,compare:true) {
+                    return reply(tip.text,tip.path)
+                }
+            }
+        }
+        if asksAboutSquare, let tip=Teaching.threat(position,last:last,lines:lines) {return reply(tip.text,tip.path)}
         if let token = tokens.first(where: { $0.range(of: #"^(?:[a-h][1-8])?[a-h][1-8][qrbn]?$|^[knbrq][a-h1-8]?x?[a-h][1-8]$"#, options:.regularExpression) != nil }) {
             let matches = position.moves.filter { String($0.uci.dropFirst(2).prefix(2)) == token }
             if !matches.isEmpty {
@@ -625,5 +662,7 @@ func verifyCoach() -> Bool {
     return Map64(defense).description(d).contains("defends the pawn on e5")
         && Map64(weakening).description(f).contains("e8–h5")
         && Map64(open).influence(45).contains(28)
+        && Teaching.verify()
+        && Teaching.threat(open,last:nil,lines:[])?.text.contains("e5") == true
 }
 

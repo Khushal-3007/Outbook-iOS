@@ -104,6 +104,45 @@ private struct PrinciplePage: View {
 
 struct CoursePage: View {
     let course: Course
+    let open: (String,String)->Void
+    let practice: (String)->Void
+    @State private var rows=[BookEntry]()
+    var body:some View {
+        List {
+            if course.title == Gambit.title {
+                Section("Practice both sides") {
+                    ForEach(GambitBranch.allCases,id: \.rawValue){branch in
+                        NavigationLink { TrainingView(course:course.title,defense:branch) } label:{
+                            VStack(alignment:.leading,spacing:6){
+                                Text(branch.rawValue).font(.headline)
+                                Text("1. d4 d5  2. c4 "+branch.move)
+                            }
+                        }
+                    }
+                }
+            }
+            NavigationLink("Guided lesson"){ GuidedCourse(course:course,open:open,practice:practice) }
+            Section("Variations"){
+                ForEach(rows){entry in
+                    Button {open(entry.name,entry.line)} label:{
+                        VStack(alignment:.leading,spacing:4){
+                            Text(entry.name).font(.headline)
+                            Text(entry.san).lineLimit(2).foregroundStyle(Color.captionInk)
+                        }
+                    }
+                }
+                NavigationLink("Search the full catalog"){CatalogList(initial:course.title,open:open,practice:practice)}
+            }
+        }.folio().navigationTitle(course.title).task {
+            let title=course.title
+            rows=await Task.detached {
+                BookEntry.read().filter{$0.name.hasPrefix(title) || (title=="London System" && $0.name.contains(title))}.sorted{$0.uci.count<$1.uci.count}
+            }.value
+        }
+    }
+}
+private struct GuidedCourse: View {
+    let course: Course
     let open: (String, String) -> Void
     let practice: (String) -> Void
     var body: some View {

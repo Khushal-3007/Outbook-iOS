@@ -9,12 +9,21 @@ struct Drill: Codable, Identifiable {
     let line: String
     let feedback: String
     var choices: [String] = []
-    var id: String { [course, skill, line].joined(separator: "|") }
+    var branch: GambitBranch? = nil
+    var clue: String? = nil
+    var rootFEN: String? = nil
+    var id: String { [course, skill, rootFEN ?? "", line, branch?.rawValue ?? ""].joined(separator: "|") }
+    var reviewKey: String {
+        guard let pos = position else { return id }
+        // Position keys include side, castling rights and en passant, never the move counters.
+        return [course,skill,keyOf(pos.fen)].joined(separator:"|")
+    }
+    var topic: String { branch.map { course + " · " + $0.rawValue } ?? course }
     var tokens: [String] { line.split(separator: " ").map(String.init) }
-    var black: Bool { tokens.count.isMultiple(of: 2) }
+    var black: Bool { tokens.count.isMultiple(of: 2) != (rootFEN?.contains(" b ") == true) }
     var answer: String { tokens.last ?? "" }
     var position: Position? {
-        var board = Position(fen: startFEN)
+        var board = Position(fen: rootFEN ?? startFEN)
         for move in tokens.dropLast() {
             board = board?.play(move)
             if board == nil { return nil }
@@ -30,6 +39,7 @@ struct Drill: Codable, Identifiable {
     ]
 
     static func deck(for course: Course, skill: String) -> [Drill] {
+        if course.title == Gambit.title { return Gambit.deck(skill) }
         switch skill {
         case "Recall":
             let tokens = course.line.split(separator: " ")
@@ -108,9 +118,36 @@ struct Attempt: Codable, Identifiable {
         }
     }
 
+    private var reviewKeys = [String:String]()
+    func key(_ item:Drill) -> String {
+        let id = item.id
+        if let cached = reviewKeys[id] { return cached }
+        let key = item.reviewKey
+        reviewKeys[id] = key
+        return key
+    }
+
+    @discardableResult
+    func scheduleReview(_ item:Drill) -> Bool {
+        guard !recovering, let position = item.position, position.play(item.answer) != nil else { return false }
+        let address = key(item)
+        let date = now()
+        if let prior = attempts.last(where:{key($0.item) == address}), deadline(prior) <= date { return true }
+        let pending = Attempt(id: UUID(),session:session,date:date,item:item,move:"",reason:"",
+                              outcome:"Scheduled",hints:0,assisted:false,seconds:0,step:-1,due:date)
+        if let i = attempts.lastIndex(where: { key($0.item) == address }), attempts[i].outcome == "Scheduled" {
+            var copy = attempts
+            copy[i] = pending
+            attempts = copy
+        } else {
+            attempts.append(pending)
+        }
+        return error == nil
+    }
+
     var queue: [Attempt] {
         var seen = Set<String>()
-        return attempts.reversed().filter { seen.insert($0.item.id).inserted }.sorted { deadline($0) < deadline($1) }
+        return attempts.reversed().filter { seen.insert(key($0.item)).inserted }.sorted { deadline($0) < deadline($1) }
     }
     var dueCount: Int { queue.filter { deadline($0) <= now() }.count }
     func snooze(_ entry: Attempt) {
@@ -125,13 +162,16 @@ struct Attempt: Codable, Identifiable {
     func record(_ item: Drill, move: String, reason: String, hints: Int, started: Date, exposed: Bool = false) -> Attempt? {
         guard !recovering else { return nil }
         let date = now()
-        let previous = attempts.last { $0.item.id == item.id }
+        let address = key(item)
+        let previous = attempts.last { $0.outcome != "Scheduled" && key($0.item) == address }
         let repeatSoon = previous.map { date.timeIntervalSince($0.date) < 600 } ?? false
         let aided = hints > 0 || repeatSoon || exposed
         let outcome: String
         if move.isEmpty { outcome = "Exposed" }
         else if move == item.answer {
             outcome = item.choices.isEmpty || reason == item.feedback ? "Correct" : "Partial"
+        } else if item.course == Gambit.title || item.skill == "Game review" {
+            outcome = "Alternative"
         } else { outcome = ["Recall","Diagnostic"].contains(item.skill) ? "Missed" : "Unverified" }
         let days = [1,3,7,14,30]
         let prior = max(-1, min(previous?.step ?? -1, days.count-1))
@@ -166,6 +206,9 @@ private struct PracticeRound: View {
                         Spacer()
                         Button("Flip",systemImage:"arrow.triangle.2.circlepath") { flipped.toggle() }.labelStyle(.iconOnly).frame(width:44,height:44)
                     }
+                    if let branch = item.branch {
+                        Text("\(branch.rawValue) · \(item.black ? "Black" : "White")").font(.subheadline.weight(.semibold)).foregroundStyle(Color.sage)
+                    }
                     Text(item.prompt).font(.system(.title3,design:.serif)).fixedSize(horizontal:false,vertical:true).padding(.bottom,4)
                     if let result {
                         feedback(result)
@@ -177,7 +220,7 @@ private struct PracticeRound: View {
                         Diagram(fen:after.fen,flipped:flipped != item.black,last:key.uci)
                             .accessibilityLabel("After \(item.answer)")
                     } else if result == nil {
-                        InteractiveBoard(position:pos, flipped:flipped != item.black, last:pos.moves.first(where:{$0.san==move})?.uci ?? (hints >= 2 ? String(key.uci.dropFirst(2).prefix(2)) : "")) { token in
+                        InteractiveBoard(position:pos, flipped:flipped != item.black, last:pos.moves.first(where:{$0.san==move})?.uci ?? (hints >= (item.clue == nil ? 2 : 3) ? String(key.uci.dropFirst(2).prefix(2)) : "")) { token in
                             if let ply = pos.moves.first(where: { $0.uci == token }) { move = ply.san }
                         }
                     }
@@ -190,7 +233,7 @@ private struct PracticeRound: View {
                             }
                         }
                         if !choices.isEmpty && !move.isEmpty {
-                            Text("Why play this move?").font(.headline)
+                            Text(item.branch == nil ? "Why play this move?" : "What is your plan?").font(.headline)
                             ForEach(choices,id:\.self) { text in
                                 Button { reason = text } label: {
                                     Label(text,systemImage:reason == text ? "checkmark.circle.fill" : "circle").multilineTextAlignment(.leading).frame(minHeight:44)
@@ -216,6 +259,7 @@ private struct PracticeRound: View {
                 Button("Skip position", action:next)
             }
         }
+        .onChange(of:move) { reason = "" }
         .onAppear { if choices.isEmpty { choices = item.choices.shuffled() } }
         .onDisappear {
             if hints > 0 && result == nil {
@@ -225,6 +269,15 @@ private struct PracticeRound: View {
     }
 
     private func hint(_ uci: String) -> String {
+        if let clue=item.clue, let branch=item.branch {
+            switch hints {
+            case 1: return branch.plan(black:item.black)
+            case 2: return clue
+            case 3: return "Look at the highlighted square, \(uci.dropFirst(2).prefix(2))."
+            case 4: return "Look for a move from \(uci.prefix(2)) to \(uci.dropFirst(2).prefix(2))."
+            default: return "Example · \(item.answer)"
+            }
+        }
         switch hints {
         case 1: return "Check both kings first. Which checks and captures would your opponent have?"
         case 2: return "Look at \(uci.dropFirst(2).prefix(2))."
@@ -237,7 +290,11 @@ private struct PracticeRound: View {
         VStack(alignment:.leading, spacing:8) {
             Text("\(record.outcome) · \(record.assisted ? "Assisted" : "Independent")").font(.headline).foregroundStyle(Color.sage)
             Text("You played \(record.move) · Example \(item.answer)")
-            if record.move != item.answer { Text("Course feedback describes the example move. The engine checks your move separately.") }
+            if record.outcome == "Alternative" {
+                Text("That move is legal. This review compares your idea with one example. The engine checks your move separately.")
+            } else if record.move != item.answer {
+                Text("Course feedback describes the example move. The engine checks your move separately.")
+            }
             Text(item.feedback)
             Text("Review \(record.due.formatted(date:.abbreviated,time:.shortened))").font(.footnote)
             Button(nextTitle,action:next).buttonStyle(PaperButton()).controlSize(.large)
@@ -250,23 +307,36 @@ struct TrainingView: View {
     @State private var selection: String
     @State private var skill = "Recall"
     @State private var side = "Either"
+    @State private var branch: GambitBranch = .declined
     @State private var active: Drill?
     @State private var shown = UUID()
-    init(course: String? = nil, initialSkill:String = "Recall") {
+    init(course: String? = nil, initialSkill:String = "Recall", defense:GambitBranch = .declined) {
+        _branch = State(initialValue:defense)
         _skill = State(initialValue:initialSkill)
         _selection = State(initialValue:Course.all.first(where: { $0.title == course })?.title ?? Course.all.first?.title ?? "")
     }
 
     private var pool: [Drill] {
         guard let current = Course.all.first(where: { $0.title == selection }) else { return [] }
-        return Drill.deck(for: current, skill:skill).filter { side == "Either" || ($0.black ? "Black":"White") == side }
+        let deck = selection == Gambit.title ? Gambit.deck(skill,branch:branch) : Drill.deck(for: current, skill:skill)
+        return deck.filter { side == "Either" || ($0.black ? "Black":"White") == side }
     }
     private func choose() {
         let options = pool.filter { $0.id != active?.id }
         let latest = log.queue
-        let seen = Set(latest.map(\.item.id))
-        let overdue = latest.first { entry in log.deadline(entry) <= Date() && options.contains { $0.id == entry.item.id } }
-        active = overdue?.item ?? options.filter { !seen.contains($0.id) }.randomElement() ?? options.randomElement() ?? pool.first
+        let seen = Set(latest.map { log.key($0.item) })
+        let due = latest.filter { log.deadline($0) <= Date() }.compactMap { entry in
+            options.first { log.key($0) == log.key(entry.item) }
+        }.first
+        let fresh = options.filter { !seen.contains(log.key($0)) }
+        if selection == Gambit.title {
+            let cards = pool
+            let index = cards.firstIndex(where: { $0.id == active?.id }).map { $0 + 1 } ?? 0
+            let following: Drill? = cards.isEmpty ? nil : cards[index % cards.count]
+            active = due ?? fresh.first ?? following
+        } else {
+            active = due ?? fresh.randomElement() ?? options.randomElement() ?? pool.first
+        }
         shown = UUID()
     }
     var body: some View {
@@ -284,13 +354,25 @@ struct TrainingView: View {
                             ForEach(["Either","White","Black"],id:\.self) { Text($0).tag($0) }
                         }.pickerStyle(.segmented)
                     }
+                    if selection == Gambit.title {
+                        Section("Choose a defense") {
+                            Picker("Defense",selection:$branch) {
+                                ForEach(GambitBranch.allCases,id:\.self){ defense in Text(defense.rawValue).tag(defense) }
+                            }.pickerStyle(.segmented)
+                            VStack(alignment:.leading,spacing:8) {
+                                Text("1. d4 d5  2. c4 "+branch.move).font(.headline)
+                                if side != "Black" { Text("White · "+branch.plan(black:false)) }
+                                if side != "White" { Text("Black · "+branch.plan(black:true)) }
+                            }.font(.subheadline).foregroundStyle(Color.ink).glide(branch)
+                        }
+                    }
                     Section("What do you want to practice?") {
                         ForEach(["Recall","Reason","Adapt","Transfer"],id:\.self) { mode in
                             Button { skill = mode } label: {
                                 HStack {
                                     VStack(alignment:.leading) {
                                         Text(["Recall":"Remember the line","Reason":"Explain your move","Adapt":"Handle a surprise","Transfer":"Try a new position"][mode] ?? mode).font(.headline).foregroundStyle(Color.primary)
-                                        Text(description(mode)).font(.subheadline).foregroundStyle(Color.secondary).multilineTextAlignment(.leading)
+                                        Text(description(mode)).font(.subheadline).foregroundStyle(Color.captionInk).multilineTextAlignment(.leading)
                                     }
                                     Spacer()
                                     if skill == mode { Image(systemName:"checkmark") }
@@ -378,7 +460,7 @@ struct ReviewView: View {
                                 Diagram(fen:pos.fen,flipped:entry.item.black).frame(width:76,height:76).accessibilityHidden(true)
                             }
                             VStack(alignment:.leading,spacing:4) {
-                                Text(entry.item.course).font(.headline)
+                                Text(entry.item.topic).font(.headline)
                                 Text("\(entry.item.skill) · \(entry.outcome)").font(.subheadline)
                                 Text(log.deadline(entry),style:.relative).font(.caption).foregroundStyle(Color.captionInk)
                             }
@@ -395,12 +477,12 @@ struct MetricsView: View {
     @EnvironmentObject var log: TrainingLog
     @State private var filter = "All"
     @State private var confirm = false
-    private var records: [Attempt] { log.attempts.filter { filter == "All" || $0.item.skill == filter } }
+    private var records: [Attempt] { log.attempts.filter { $0.outcome != "Scheduled" && (filter == "All" || $0.item.skill == filter) } }
     var body: some View {
         Chapter {
             if let error = log.error { Text(error).foregroundStyle(.red) }
             Picker("Skill",selection:$filter) {
-                ForEach(["All","Diagnostic","Recall","Reason","Adapt","Transfer"],id:\.self) { Text($0).tag($0) }
+                ForEach(["All","Diagnostic","Recall","Reason","Adapt","Transfer","Game review"],id:\.self) { Text($0).tag($0) }
             }
             Section {
                 summary("Independent",false)
@@ -412,7 +494,7 @@ struct MetricsView: View {
                     Text("\(scored.count) scored attempts across \(Set(scored.map(\.session)).count) sessions.").foregroundStyle(Color.captionInk)
                 }
             } header: { Text("Correct / scored") }
-              footer: { Text("Unverified alternatives and exposures are excluded. Hints and retries within ten minutes are assisted.") }
+              footer: { Text("Alternatives, scheduled items and exposures are excluded. Hints and retries within ten minutes are assisted.") }
             let trend = records.filter { !$0.assisted && $0.scored }.suffix(12)
             if trend.count > 1 {
                 Section("Recent independent attempts") {
@@ -433,7 +515,7 @@ struct MetricsView: View {
                         NavigationLink("Try again") { RetryRound(item:entry.item) }
                     } label: {
                         VStack(alignment:.leading,spacing:3) {
-                            Text(entry.item.course).font(.headline)
+                            Text(entry.item.topic).font(.headline)
                             Text("\(entry.item.skill) · \(entry.outcome) · \(entry.assisted ? "Assisted":"Independent")").font(.subheadline)
                             Text(entry.date.formatted()).font(.caption).foregroundStyle(Color.captionInk)
                         }

@@ -1,9 +1,11 @@
 import SwiftUI
 
 enum Quality:String,CaseIterable {
-    case brilliant="Brilliant",great="Great",best="Best",excellent="Excellent",good="Good",book="Book",inaccuracy="Inaccuracy",mistake="Mistake",blunder="Blunder"
+    case brilliant="Brilliant",great="Great",best="Best",excellent="Excellent",good="Good",book="Book",inaccuracy="Inaccuracy",mistake="Mistake",blunder="Blunder",miss="Miss",forced="Forced"
     var symbol:String {
         switch self {
+        case .forced:return "arrow.right.circle"
+        case .miss:return "scope"
         case .brilliant:return "diamond.fill"
         case .great:return "bolt.fill"
         case .best:return "star.fill"
@@ -19,8 +21,8 @@ enum Quality:String,CaseIterable {
         switch self {
         case .brilliant,.great:return Color(red:0.02,green:0.38,blue:0.52)
         case .best,.excellent,.good:return Color(red:0.12,green:0.38,blue:0.21)
-        case .book:return .ink
-        case .inaccuracy,.mistake:return Color(red:0.62,green:0.29,blue:0.015)
+        case .book,.forced:return .ink
+        case .inaccuracy,.mistake,.miss:return Color(red:0.62,green:0.29,blue:0.015)
         case .blunder:return Color(red:0.7,green:0.10,blue:0.14)
         }
     }
@@ -70,6 +72,7 @@ struct Assessment {
         let sign=before.white ? 1 : -1
         let loss=max(0,(beforeScore.white-now.white)*Double(sign))
         let exact=top.uci.first==move.uci
+        if before.moves.count==1 && after.state != "Checkmate"{return make(.forced,"This was the only legal move.")}
         if after.state != "Checkmate" && book && (exact || loss<=0.05){return make(.book,"This move follows a line in the opening library.")}
         if after.state=="Checkmate"{return make(.best,"Checkmate. The king has no legal escape.")}
         if exact {
@@ -86,6 +89,10 @@ struct Assessment {
                 return make(.great,"The next engine choice, "+(prior[1].san.first ?? "another move")+", gives up a substantial advantage compared with this move.")
             }
             return make(.best,"Stockfish ranked this move first at depth \(top.depth).")
+        }
+        let win=before.white ? beforeScore.white : 1-beforeScore.white
+        if win>=0.75 && win-loss<=0.60 && win-loss>=0.40 {
+            return make(.miss,"You had a winning chance. Compare "+suggestion+" with the move you played.")
         }
         let q=Quality.band(loss)
         let reason=loss<=0.05 ? "Close to the engine’s first choice, \(suggestion)." : "Try \(suggestion) instead. The estimated score for \(before.white ? "White":"Black") fell by \(Int((loss*100).rounded())) percentage points."

@@ -52,19 +52,13 @@ struct Candidate:Sendable {
  let uci:[String],san:[String],score:String,depth:Int
  let cp:Int?
 }
-actor Searcher {
- static let shared=Searcher()
- func run(root:String,path:[String],at p:Position,preset:Int)->[Candidate] {
- let info=ProcessInfo.processInfo
- guard !Task.isCancelled,!p.terminal,info.thermalState != .critical,let net=Bundle.main.path(forResource:"engine",ofType:"nnue") else{return []}
- let level=info.isLowPowerModeEnabled || info.thermalState == .serious ? 0 : min(2,max(0,preset))
- let cmd="fen \(root) moves "+path.joined(separator:" ")
- let raw=String(cString:ob_engine(net,cmd,[750,3200,15000][level],[12,18,25][level]))
+// Final and provisional output use identical legality and sign checks.
+private func candidates(_ raw:String,at p:Position,leadingOnly:Bool=false)->[Candidate] {
  var found=[Int:Candidate]()
  for row in raw.components(separatedBy:"\n").reversed() where !row.contains("bound") {
  let t=row.components(separatedBy:" ")
  func value(_ key:String)->Int? {guard let i=t.firstIndex(of:key),i+1<t.count else{return nil};return Int(t[i+1])}
- guard let k=value("multipv"),found[k]==nil,let d=value("depth"),let score=value("cp") ?? value("mate"),let index=t.firstIndex(of:"pv") else{continue}
+ guard let k=value("multipv"),(!leadingOnly || k==1),found[k]==nil,let d=value("depth"),let score=value("cp") ?? value("mate"),let index=t.firstIndex(of:"pv") else{continue}
  let line=Array(t.dropFirst(index+1).filter{!$0.isEmpty})
  var cur=p,san=[String]()
  for m in line {guard let ply=cur.moves.first(where:{$0.uci==m}),let next=cur.play(m) else{break};san.append(ply.san);cur=next}
@@ -73,6 +67,66 @@ actor Searcher {
  found[k]=Candidate(uci:line,san:san,score:mate ? "M\(n)" : String(format:"%+.2f",Double(n)/100),depth:d,cp:mate ? nil:n)
  }
  return found.keys.sorted().compactMap{found[$0]}
+ }
+
+private final class SearchFeed:Sendable {
+ let position:Position
+ let publish:@MainActor @Sendable (Candidate)->Void
+ init(_ p:Position,_ publish:@escaping @MainActor @Sendable (Candidate)->Void) {
+    position=p;self.publish=publish
+ }
+ func receive(_ info:String) {
+    guard let lead=candidates(info,at:position,leadingOnly:true).first else{return}
+    Task { @MainActor [publish] in publish(lead) }
+ }
+}
+
+actor Searcher {
+ static let shared=Searcher()
+ private var cache=[String:[Candidate]]()
+ private var order=[String]()
+ func run(root:String,path:[String],at p:Position,preset:Int) async ->[Candidate] {
+    await run(root:root,path:path,at:p,preset:preset,progress:nil)
+ }
+ func run(root:String,path:[String],at p:Position,preset:Int,
+          progress:(@MainActor @Sendable (Candidate)->Void)?) async ->[Candidate] {
+    let request=UUID().uuidString
+    return await withTaskCancellationHandler(operation:{
+        search(root:root,path:path,at:p,preset:preset,request:request,progress:progress)
+    },onCancel:{
+        ob_cancel_search(request)
+    })
+ }
+ // Never suspend between starting Stockfish and copying its shared output.
+ private func search(root:String,path:[String],at p:Position,preset:Int,request:String,
+                     progress:(@MainActor @Sendable (Candidate)->Void)?)->[Candidate] {
+    let info=ProcessInfo.processInfo
+    guard !Task.isCancelled,!p.terminal,info.thermalState != .critical,let net=Bundle.main.path(forResource:"engine",ofType:"nnue") else{return []}
+    let level=info.isLowPowerModeEnabled || info.thermalState == .serious ? 0 : min(2,max(0,preset))
+    let cmd="fen \(root) moves "+path.joined(separator:" ")
+    // Identical boards can have different repetition histories.
+    let key="\(level)|\(p.fen)|\(cmd)"
+    if let hit=cache[key] {return hit}
+    let ms=Int32([750,3200,15000][level])
+    let depth=Int32([12,18,25][level])
+    let raw:String
+    if let progress {
+        let feed=SearchFeed(p,progress)
+        raw=withExtendedLifetime(feed) {
+            String(cString:ob_engine_stream(net,cmd,ms,depth,request,{ context,row in
+                guard let context,let row else{return}
+                Unmanaged<SearchFeed>.fromOpaque(context).takeUnretainedValue().receive(String(cString:row))
+            },Unmanaged.passUnretained(feed).toOpaque()))
+        }
+    }else{
+        raw=String(cString:ob_engine_stream(net,cmd,ms,depth,request,nil,nil))
+    }
+    guard !Task.isCancelled else{return []}
+    let final=candidates(raw,at:p)
+    guard !Task.isCancelled,!final.isEmpty else{return []}
+    if order.count>=96 {cache.removeValue(forKey:order.removeFirst())}
+    order.append(key);cache[key]=final
+    return final
  }
 }
 func openingName(_ path:[Node])->String {

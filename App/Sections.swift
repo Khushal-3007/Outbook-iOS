@@ -33,6 +33,15 @@ extension Home {
                         .background(Color.paper.opacity(0.8),in:Capsule())
                         .overlay(Capsule().stroke(Color.ink.opacity(0.22)))
                 }
+                NavigationLink { if let c=Course.all.first(where:{$0.title==Gambit.title}){CoursePage(course:c,open:library.open,practice:{course=$0})} } label:{
+                    HStack{
+                        VStack(alignment:.leading,spacing:4){
+                            Text("Queen’s Gambit").font(.system(.title2,design:.serif))
+                            Text("Practice both sides · Plans and replies").font(.subheadline)
+                        }
+                        Spacer();Image(systemName:"arrow.up.right")
+                    }.padding(16).background(Color.ink.opacity(0.065),in:RoundedRectangle(cornerRadius:18))
+                }
                 NavigationLink { LearnView(open:library.open,practice:{course=$0},basics:true) } label:{
                     VStack(alignment:.leading,spacing:8) {
                         Text("12 LESSONS").font(.caption.bold()).tracking(1.4)
@@ -94,11 +103,12 @@ extension Home {
                     NavigationLink{EditorView{library.save(Study(title:"Custom position",root:$0))}}label:{
                         labTool("Set position","slider.horizontal.3","FEN")
                     }
-                    NavigationLink{ImportView{library.save($0)}}label:{
+                    NavigationLink{ImportView(open:{library.save($0)})}label:{
                         labTool("Import game","doc.badge.plus","PGN")
                     }
                 }
                 Divider()
+                NavigationLink{GameAnalysisHub()}label:{galleryRow("Analyze game","")}
                 NavigationLink{saved}label:{galleryRow("Saved positions","")}
                 if !library.all.isEmpty {
                     Text("Recent studies").font(.system(.title2,design:.serif))
@@ -134,6 +144,7 @@ extension Home {
                         .background(LinearGradient(colors:[Color.paper,Color(red:0.94,green:0.84,blue:0.74)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:22))
                         .overlay(RoundedRectangle(cornerRadius:22).stroke(Color.ink.opacity(0.14)))
                 }
+                NavigationLink{GameAnalysisHub()}label:{galleryRow("Analyze game","PGN")}
                 IndexTitle("Train a skill")
                 LazyVGrid(columns:Array(repeating:GridItem(.flexible()),count:typeSize >= .xxLarge ? 1 : 2),spacing:12){
                     skillLink("Recall","Remember a line","arrow.counterclockwise")
@@ -176,7 +187,7 @@ extension Home {
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
                 }
-                WeekStrip(attempts:log.attempts)
+                WeekStrip(attempts:log.attempts.filter{$0.outcome != "Scheduled"})
                 HStack{
                     Text("Daily goal").font(.system(.title3,design:.serif))
                     Spacer()

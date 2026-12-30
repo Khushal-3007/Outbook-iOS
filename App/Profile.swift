@@ -256,7 +256,7 @@ struct ProfileSections: View {
         }
         Section("Learning") {
             NavigationLink { MetricsView() } label: {
-                Label("Practice history",systemImage:"chart.bar").badge(log.attempts.count)
+                Label("Practice history",systemImage:"chart.bar").badge(log.attempts.filter{$0.outcome != "Scheduled"}.count)
             }
             NavigationLink { ReviewView() } label: {
                 Label("Review queue",systemImage:"calendar").badge(log.dueCount)
