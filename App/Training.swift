@@ -170,13 +170,13 @@ private struct PracticeRound: View {
                     if let result {
                         feedback(result)
                         if let played=pos.moves.first(where:{$0.san==result.move}),let reached=pos.play(played.uci){
-                            DrillVerdict(before:pos,played:played,after:reached).id(result.id)
+                            DrillVerdict(before:pos,played:played,after:reached,flipped:flipped != item.black).id(result.id)
                         }
                     }
-                    if result != nil || hints == 6 {
+                    if result == nil && hints == 6 {
                         Diagram(fen:after.fen,flipped:flipped != item.black,last:key.uci)
                             .accessibilityLabel("After \(item.answer)")
-                    } else {
+                    } else if result == nil {
                         InteractiveBoard(position:pos, flipped:flipped != item.black, last:pos.moves.first(where:{$0.san==move})?.uci ?? (hints >= 2 ? String(key.uci.dropFirst(2).prefix(2)) : "")) { token in
                             if let ply = pos.moves.first(where: { $0.uci == token }) { move = ply.san }
                         }
@@ -237,7 +237,7 @@ private struct PracticeRound: View {
         VStack(alignment:.leading, spacing:8) {
             Text("\(record.outcome) · \(record.assisted ? "Assisted" : "Independent")").font(.headline).foregroundStyle(Color.sage)
             Text("You played \(record.move) · Example \(item.answer)")
-            if record.move != item.answer { Text("Your move was legal. Its playing strength hasn’t been evaluated.") }
+            if record.move != item.answer { Text("Course feedback describes the example move. The engine checks your move separately.") }
             Text(item.feedback)
             Text("Review \(record.due.formatted(date:.abbreviated,time:.shortened))").font(.footnote)
             Button(nextTitle,action:next).buttonStyle(PaperButton()).controlSize(.large)

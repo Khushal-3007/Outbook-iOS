@@ -153,7 +153,7 @@ private struct Roadmap: View {
 }
 
 private struct BoardSettings: View {
-    @AppStorage("boardTheme") var theme = 1
+    @AppStorage("boardTheme") var theme = 0
     @AppStorage("letters") var letters = false
     @AppStorage("dots") var dots = true
     @AppStorage("coords") var coords = true
@@ -179,7 +179,7 @@ private struct BoardSettings: View {
         }.folio().navigationTitle("Board & pieces")
             .confirmationDialog("Restore board defaults?",isPresented:$reset,titleVisibility:.visible) {
                 Button("Restore",role:.destructive) {
-                    theme = 1
+                    theme = 0
                     letters = false
                     dots = true
                     coords = true

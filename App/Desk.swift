@@ -104,9 +104,9 @@ struct Desk:View{
  guard let parent=s.node.parent,let ply=s.node.ply,let before=Position(fen:s.nodes[parent].fen),let reading=Reading(p,answer,draw:s.repetitions>=5) else{return}
  let previous=cacheKey(s.nodes[parent])
  var prior=evaluations[previous] ?? []
- if prior.isEmpty {prior=await Searcher.shared.run(root:s.nodes[0].fen,path:Array(path.dropLast()),at:before,preset:0)}
+ if prior.isEmpty {prior=await Searcher.shared.run(root:s.nodes[0].fen,path:Array(path.dropLast()),at:before,preset:preset)}
  guard !Task.isCancelled else{return}
- if preset==0{evaluations[previous]=prior}
+ evaluations[previous]=prior
  let opening=openingName(s.path.map{s.nodes[$0]})
  grades[current]=Assessment.grade(before,ply,p,prior,reading,book:opening.hasPrefix("Exact") || opening.hasPrefix("Position match"))
  }.onChange(of:id){ob_stop()}.onDisappear{ob_stop()}
@@ -230,19 +230,26 @@ struct Desk:View{
  @ViewBuilder func panel(_ p:Position,_ reader:ScrollViewProxy)->some View{
  switch s.panel{
  case 0:
+ if !enabled {
+ Button("Start coach review"){reviewEnabled=true}.buttonStyle(PaperButton()).padding(.vertical,10)
+ Text("Review moves at your own pace. Turn on the coach to see grades and the evaluation bar.").font(.subheadline)
+ }else{
  if let grade,let parent=s.node.parent{
  VStack(alignment:.leading,spacing:6){
- HStack{Text(grade.move).font(.system(.title2,design:.serif));grade.badge;Spacer()
- Button("Retry"){go(parent)}.buttonStyle(.bordered)}
- Text(grade.reason).font(.subheadline)
- Button("See engine line"){showAlternative=true}.frame(minHeight:44)
+ Text(grade.reason).font(.subheadline).padding(.top,10)
+ HStack{
+ Button("Engine line"){showAlternative=true}.frame(minHeight:44)
+ Spacer()
+ Button("Retry",systemImage:"arrow.uturn.backward"){go(parent)}.buttonStyle(.bordered)
+ }
  Divider()
  }
  }
  CoachView(position:p,previous:s.node.parent.flatMap{Position(fen:s.nodes[$0].fen)},last:s.node.ply,note:lesson,lines:results,context:s.node.id.uuidString,preview:{preview=$0},command:command,scrollTo:{reader.scrollTo($0,anchor:.top)})
+ }
  case 2:
  if !enabled {Button("Evaluate position"){reviewEnabled=true}.buttonStyle(PaperButton())}
- Text("Outbook estimates · Grades compare engine scores before and after a move. They can change with search depth.").font(.footnote).foregroundStyle(Color.captionInk)
+ Text("Outbook estimates · Grades use Lichess win chances and published Chess.com loss bands. Special moves are estimates. Depth affects results.").font(.footnote).foregroundStyle(Color.captionInk)
  Picker("Search",selection:$preset){Text("Quick").tag(0);Text("Balanced").tag(1);Text("Deep").tag(2)}
  if enabled && (stopped || token != id) {Button{stopped.toggle()}label:{HStack{if !stopped{ProgressView().controlSize(.small)};Text(stopped ? "Resume analysis":"Stop search")}.frame(minHeight:34)}.buttonStyle(.bordered).glide(stopped)}
  Text("Stockfish · Positive scores favor White. Tap a line to preview it.").font(.footnote).foregroundStyle(Color.captionInk)

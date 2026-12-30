@@ -43,8 +43,9 @@ struct Reading {
             white=0.5;text="½–½"
         } else if let top=lines.first {
             text=top.score
-            if let cp=top.cp {white=1/(1+exp(-Double(cp)/270))}
-            else {white=top.score.hasPrefix("M-") ? 0:1}
+            // Lichess WinPercent, https://lichess.org/page/accuracy
+            let cp=top.cp ?? (top.score.hasPrefix("M-") ? -1000:1000)
+            white=1/(1+exp(-0.00368208*Double(max(-1000,min(1000,cp)))))
         } else {return nil}
     }
 }
@@ -69,7 +70,7 @@ struct Assessment {
         let sign=before.white ? 1 : -1
         let loss=max(0,(beforeScore.white-now.white)*Double(sign))
         let exact=top.uci.first==move.uci
-        if book && (exact || loss<=0.05){return make(.book,"This move follows a line in the opening library.")}
+        if after.state != "Checkmate" && book && (exact || loss<=0.05){return make(.book,"This move follows a line in the opening library.")}
         if after.state=="Checkmate"{return make(.best,"Checkmate. The king has no legal escape.")}
         if exact {
             let chance=before.white ? now.white:1-now.white
@@ -109,6 +110,8 @@ struct DrillVerdict:View {
     let before:Position
     let played:Ply
     let after:Position
+    let flipped:Bool
+    @State private var reading:Reading?
     @State private var grade:Assessment?
     @State private var score:String?
     var body:some View {
@@ -118,6 +121,10 @@ struct DrillVerdict:View {
                 Text(grade.reason).font(.subheadline)
             } else if score==nil {ProgressView("Checking your move")}
             else {Text("Engine grade unavailable").font(.footnote)}
+            HStack(spacing:8){
+                ScoreRail(reading:reading,flipped:flipped)
+                Diagram(fen:after.fen,flipped:flipped,last:played.uci)
+            }.aspectRatio(1.06,contentMode:.fit)
         }.task {
             let prior=await Searcher.shared.run(root:before.fen,path:[],at:before,preset:0)
             guard !Task.isCancelled else{return}
@@ -125,10 +132,23 @@ struct DrillVerdict:View {
             guard !Task.isCancelled else{return}
             score="—"
             if let value=Reading(after,next) {
-                score=value.text
+                score=value.text;reading=value
                 let name=openingName([Node(fen:before.fen),Node(fen:after.fen,ply:played)])
                 grade=Assessment.grade(before,played,after,prior,value,book:name.hasPrefix("Exact") || name.hasPrefix("Position match"))
             }
         }
     }
+}
+
+func checkGrading()->Bool {
+    guard let p=Position(fen:startFEN),let m=p.moves.first(where:{$0.san=="e4"}),let after=p.play(m.uci) else{return false}
+    let best=Candidate(uci:["e2e4"],san:["e4"],score:"+0.00",depth:14,cp:0)
+    let alt=Candidate(uci:["d2d4"],san:["d4"],score:"-3.00",depth:14,cp:-300)
+    guard let even=Reading(after,[best]),let loss=Reading(after,[alt]) else{return false}
+    let bands:[Quality]=[.excellent,.good,.inaccuracy,.mistake,.blunder]
+    return even.white == 0.5 && loss.white<0.3 &&
+        [0.01,0.03,0.07,0.15,0.25].map(Quality.band)==bands &&
+        Assessment.grade(p,m,after,[best],even,book:true)?.quality == .book &&
+        Assessment.grade(p,m,after,[best],even,book:false)?.quality == .best &&
+        Assessment.grade(p,m,after,[best,alt],even,book:false)?.quality == .great
 }

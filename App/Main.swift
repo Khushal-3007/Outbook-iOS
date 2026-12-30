@@ -177,6 +177,6 @@ func verify() async{
  let valid=s.cursor==3 && s.valid && s.nodes[3].children.count==3
  let lines=await Searcher.shared.run(root:startFEN,path:["e2e4","e7e5","g1f3"],at:Position(fen:s.node.fen)!,preset:0)
  let cardOK = ReplyDocument.parse("Legal here.\nStockfish · depth 1",hasMoves:true)?.summary == "Legal here."
- let report="openui \(cardOK) branch \(valid) coach \(verifyCoach()) pgn \(verifyPGN()) courses \(Course.all.count) diagnostics \(Drill.checks.allSatisfy{$0.position?.play($0.answer) != nil}) bestmove \(lines.first?.san.joined(separator:" ") ?? "missing")"
+ let report="grades \(checkGrading()) openui \(cardOK) branch \(valid) coach \(verifyCoach()) pgn \(verifyPGN()) courses \(Course.all.count) diagnostics \(Drill.checks.allSatisfy{$0.position?.play($0.answer) != nil}) bestmove \(lines.first?.san.joined(separator:" ") ?? "missing")"
  try? report.write(to:URL.documentsDirectory.appending(path:"report.log"),atomically:true,encoding:.utf8)
 }
